@@ -8,6 +8,7 @@ export interface Scene {
   handleClick?(x: number, y: number): void;
   handleMouseMove?(x: number, y: number): void;
   handleKeyDown?(key: string): void;
+  handleKeyUp?(key: string): void;
 }
 
 export abstract class BaseScene implements Scene {
@@ -28,6 +29,7 @@ export abstract class BaseScene implements Scene {
   handleClick?(x: number, y: number): void;
   handleMouseMove?(x: number, y: number): void;
   handleKeyDown?(key: string): void;
+  handleKeyUp?(key: string): void;
 
   protected drawText(
     text: string,

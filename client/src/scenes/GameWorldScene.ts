@@ -24,8 +24,8 @@ export class GameWorldScene extends BaseScene {
   private player: PlayerEntity | null = null;
   private entities: Map<string, PlayerEntity> = new Map();
   private connected = false;
-  private animationFrame = 0;
   private lastFrameTime = 0;
+  private attackElapsed = 0;
 
   constructor(ctx: CanvasRenderingContext2D, w: number, h: number, game: Game) {
     super(ctx, w, h);
@@ -67,31 +67,44 @@ export class GameWorldScene extends BaseScene {
   }
 
   update(deltaTime: number) {
+    const player = this.player;
+    if (!player) return;
+
+    if (player.animation === 'attack') {
+      this.attackElapsed += deltaTime;
+      if (this.attackElapsed >= 720) {
+        player.animation = 'idle';
+        player.frame = 0;
+        this.attackElapsed = 0;
+      }
+    }
+
     // Animate frames at ~10 FPS
     this.lastFrameTime += deltaTime;
     if (this.lastFrameTime >= 100) {
       this.lastFrameTime = 0;
-      this.animationFrame = (this.animationFrame + 1) % 6;
-      if (this.player) this.player.frame = this.animationFrame;
+      player.frame = (player.frame + 1) % 6;
     }
   }
 
   handleKeyDown(key: string) {
     // TODO: Movement input → send to server
     if (!this.player) return;
+    if (key === ' ') {
+      this.startAttack();
+      return;
+    }
     const speed = 4;
     switch (key) {
       case 'ArrowLeft':
       case 'a':
         this.player.x -= speed;
         this.player.facing = 'left';
-        this.player.animation = 'walk';
         break;
       case 'ArrowRight':
       case 'd':
         this.player.x += speed;
         this.player.facing = 'right';
-        this.player.animation = 'walk';
         break;
       case 'ArrowUp':
       case 'w':
@@ -101,9 +114,40 @@ export class GameWorldScene extends BaseScene {
       case 's':
         this.player.y += speed;
         break;
+      default:
+        return;
     }
+    if (this.player.animation !== 'attack') this.player.animation = 'walk';
     // Keep the whole sprite on screen; feet cannot go below the ground line.
     this.player.y = Math.max(144, Math.min(600, this.player.y));
+  }
+
+  handleKeyUp(key: string) {
+    if (!this.player || this.player.animation === 'attack') return;
+    switch (key) {
+      case 'ArrowLeft':
+      case 'a':
+      case 'ArrowRight':
+      case 'd':
+      case 'ArrowUp':
+      case 'w':
+      case 'ArrowDown':
+      case 's':
+        this.player.animation = 'idle';
+        this.player.frame = 0;
+        break;
+    }
+  }
+
+  handleClick(): void {
+    this.startAttack();
+  }
+
+  private startAttack(): void {
+    if (!this.player || this.player.animation === 'attack') return;
+    this.player.animation = 'attack';
+    this.player.frame = 0;
+    this.attackElapsed = 0;
   }
 
   render(ctx: CanvasRenderingContext2D) {
@@ -160,14 +204,21 @@ export class GameWorldScene extends BaseScene {
     }
 
     // Controls hint
-    this.drawText('WASD / Arrow keys to move', 20, this.height - 20, {
+    this.drawText('WASD / Arrows to move · Space / Click to attack', 20, this.height - 20, {
       font: '14px monospace',
       color: '#555',
     });
   }
 
   private renderCharacter(ctx: CanvasRenderingContext2D, entity: PlayerEntity) {
-    const img = this.game.assetLoader.get(`class_${entity.classId}`);
+    const stripKey =
+      entity.animation === 'walk'
+        ? `class_${entity.classId}_walk`
+        : entity.animation === 'attack'
+          ? `class_${entity.classId}_attack`
+          : `class_${entity.classId}`;
+    const img =
+      this.game.assetLoader.get(stripKey) ?? this.game.assetLoader.get(`class_${entity.classId}`);
     // Strips are horizontal 6-frame sheets (e.g. 960x144 => 160x144 frames).
     const frameWidth = img ? img.naturalWidth / 6 : 0;
     const frameHeight = img ? img.naturalHeight : 144;

@@ -26,8 +26,13 @@ export class Game {
     this.scenes.set('gameworld', new GameWorldScene(this.ctx, CANVAS_WIDTH, CANVAS_HEIGHT, this));
     this.setupInput();
 
+    const strips = ASSET_PATHS.sprites.classes[classId];
     void this.assetLoader
-      .load([{ key: `class_${classId}`, path: ASSET_PATHS.sprites.classes[classId] }])
+      .load([
+        { key: `class_${classId}`, path: strips.idle },
+        { key: `class_${classId}_walk`, path: strips.walk },
+        { key: `class_${classId}_attack`, path: strips.attack },
+      ])
       .then(() => this.switchTo('gameworld', { classId }));
 
     this.loop(0);
@@ -42,6 +47,15 @@ export class Game {
   private setupInput() {
     window.addEventListener('keydown', (e) => {
       this.currentScene?.handleKeyDown?.(e.key);
+    });
+    window.addEventListener('keyup', (e) => {
+      this.currentScene?.handleKeyUp?.(e.key);
+    });
+    this.canvas.addEventListener('click', (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * CANVAS_WIDTH;
+      const y = ((e.clientY - rect.top) / rect.height) * CANVAS_HEIGHT;
+      this.currentScene?.handleClick?.(x, y);
     });
   }
 
