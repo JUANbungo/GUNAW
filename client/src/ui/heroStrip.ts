@@ -22,6 +22,10 @@ export class HeroStripAnimator {
     this.image = image;
   }
 
+  setImage(image: HTMLImageElement | null): void {
+    this.image = image;
+  }
+
   start(): void {
     if (this.running) return;
     this.running = true;

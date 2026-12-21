@@ -17,14 +17,14 @@ interface ClassSelectHandlers {
 }
 
 export class ClassSelectUI {
-  private animators: HeroStripAnimator[] = [];
+  private animators = new Map<ClassId, HeroStripAnimator>();
   private canvases = new Map<ClassId, HTMLCanvasElement>();
   private selected: ClassId | null = null;
   private hovered: ClassId | null = null;
   private playButton: HTMLImageElement;
 
   constructor(
-    preloader: Preloader,
+    private preloader: Preloader,
     private handlers: ClassSelectHandlers
   ) {
     for (const id of CLASS_ORDER) {
@@ -32,7 +32,8 @@ export class ClassSelectUI {
       if (!canvas) continue;
       this.canvases.set(id, canvas);
       applyPedestalPosition(canvas, PEDESTAL_POSITIONS[id]);
-      this.animators.push(new HeroStripAnimator(canvas, preloader.get(HERO_STRIPS[id])));
+      // Images are assigned in enter(), after the preloader has finished.
+      this.animators.set(id, new HeroStripAnimator(canvas, null));
 
       canvas.addEventListener('click', () => this.select(id));
       canvas.addEventListener('mouseenter', () => {
@@ -61,12 +62,15 @@ export class ClassSelectUI {
   enter(): void {
     this.selected = null;
     this.hovered = null;
-    for (const animator of this.animators) animator.start();
+    for (const [id, animator] of this.animators) {
+      animator.setImage(this.preloader.get(HERO_STRIPS[id]));
+      animator.start();
+    }
     this.updateInfoBar();
   }
 
   exit(): void {
-    for (const animator of this.animators) animator.stop();
+    for (const animator of this.animators.values()) animator.stop();
   }
 
   private select(id: ClassId): void {
