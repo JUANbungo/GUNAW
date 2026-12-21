@@ -4,6 +4,7 @@
 import type { ClassId } from '@gunaw/shared';
 import { GameWorldScene } from '../scenes/GameWorldScene';
 import { ASSET_PATHS, CANVAS_HEIGHT, CANVAS_WIDTH } from '../utils/constants';
+import { MONSTERS, monsterAssetKey, monsterAssetPath, type MonsterAnimation } from '../utils/monsters';
 import { AssetLoader } from './AssetLoader';
 import { BaseScene } from './BaseScene';
 
@@ -27,14 +28,19 @@ export class Game {
     this.setupInput();
 
     const strips = ASSET_PATHS.sprites.classes[classId];
-    void this.assetLoader
-      .load([
-        { key: `class_${classId}`, path: strips.idle },
-        { key: `class_${classId}_walk`, path: strips.walk },
-        { key: `class_${classId}_attack`, path: strips.attack },
-        { key: `class_${classId}_get_hurt`, path: strips.getHurt },
-      ])
-      .then(() => this.switchTo('gameworld', { classId }));
+    const assets: { key: string; path: string }[] = [
+      { key: `class_${classId}`, path: strips.idle },
+      { key: `class_${classId}_walk`, path: strips.walk },
+      { key: `class_${classId}_attack`, path: strips.attack },
+      { key: `class_${classId}_get_hurt`, path: strips.getHurt },
+    ];
+    const monsterAnims: MonsterAnimation[] = ['idle', 'walk', 'attack', 'get_hurt', 'death'];
+    for (const monster of MONSTERS) {
+      for (const anim of monsterAnims) {
+        assets.push({ key: monsterAssetKey(monster.id, anim), path: monsterAssetPath(monster.id, anim) });
+      }
+    }
+    void this.assetLoader.load(assets).then(() => this.switchTo('gameworld', { classId }));
 
     this.loop(0);
   }

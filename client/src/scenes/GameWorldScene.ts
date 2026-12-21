@@ -4,25 +4,34 @@
 
 import { BaseScene } from '../core/BaseScene';
 import type { Game } from '../core/Game';
-import { ASSET_PATHS } from '../utils/constants';
 import type { ClassId, ZoneId } from '@gunaw/shared';
+import { MONSTERS, monsterAssetKey, type MonsterAnimation } from '../utils/monsters';
 
-interface PlayerEntity {
+interface GameEntity {
   id: string;
-  classId: ClassId;
   x: number;
   y: number;
   facing: 'left' | 'right';
   animation: string;
   frame: number;
+  /** Maps animation name to the loaded asset key of its sprite strip. */
+  sprites: Partial<Record<MonsterAnimation, string>> & { idle: string };
+  label?: string;
+  labelAbove?: boolean;
+  patrol?: { minX: number; maxX: number; dir: 1 | -1; speed: number };
 }
+
+const FRAME_COUNT = 6;
+const FRAME_DURATION_MS = 100;
+const ACTION_DURATION_MS = 720;
+const GROUND_Y = 600;
 
 export class GameWorldScene extends BaseScene {
   private game: Game;
   private classId: ClassId = 'penitente';
   private zoneId: ZoneId = 'hub_lantern';
-  private player: PlayerEntity | null = null;
-  private entities: Map<string, PlayerEntity> = new Map();
+  private player: GameEntity | null = null;
+  private entities: Map<string, GameEntity> = new Map();
   private connected = false;
   private lastFrameTime = 0;
   private actionElapsed = 0;
@@ -37,17 +46,43 @@ export class GameWorldScene extends BaseScene {
     this.zoneId = 'hub_lantern';
     this.connected = false;
     this.entities.clear();
+    this.actionElapsed = 0;
 
-    // Create local player placeholder
     this.player = {
       id: 'local',
-      classId: this.classId,
       x: 640,
-      y: 600,
+      y: GROUND_Y,
       facing: 'left',
       animation: 'idle',
       frame: 0,
+      sprites: {
+        idle: `class_${this.classId}`,
+        walk: `class_${this.classId}_walk`,
+        attack: `class_${this.classId}_attack`,
+        get_hurt: `class_${this.classId}_get_hurt`,
+      },
     };
+
+    for (const def of MONSTERS) {
+      this.entities.set(def.id, {
+        id: def.id,
+        x: def.x,
+        y: GROUND_Y,
+        facing: 'left',
+        animation: 'walk',
+        frame: 0,
+        sprites: {
+          idle: monsterAssetKey(def.id, 'idle'),
+          walk: monsterAssetKey(def.id, 'walk'),
+          attack: monsterAssetKey(def.id, 'attack'),
+          get_hurt: monsterAssetKey(def.id, 'get_hurt'),
+          death: monsterAssetKey(def.id, 'death'),
+        },
+        label: def.name,
+        labelAbove: true,
+        patrol: { minX: def.patrol.minX, maxX: def.patrol.maxX, dir: 1, speed: 25 },
+      });
+    }
 
     // TODO: Connect to Colyseus server
     // this.connectToServer();
@@ -72,18 +107,37 @@ export class GameWorldScene extends BaseScene {
 
     if (player.animation === 'attack' || player.animation === 'get_hurt') {
       this.actionElapsed += deltaTime;
-      if (this.actionElapsed >= 720) {
+      if (this.actionElapsed >= ACTION_DURATION_MS) {
         player.animation = 'idle';
         player.frame = 0;
         this.actionElapsed = 0;
       }
     }
 
-    // Animate frames at ~10 FPS
+    // Monster patrol: walk back and forth within their range.
+    for (const entity of this.entities.values()) {
+      const patrol = entity.patrol;
+      if (!patrol) continue;
+      entity.x += (patrol.dir * patrol.speed * deltaTime) / 1000;
+      entity.facing = patrol.dir === 1 ? 'right' : 'left';
+      entity.animation = 'walk';
+      if (entity.x <= patrol.minX) {
+        entity.x = patrol.minX;
+        patrol.dir = 1;
+      } else if (entity.x >= patrol.maxX) {
+        entity.x = patrol.maxX;
+        patrol.dir = -1;
+      }
+    }
+
+    // Animate frames at ~10 FPS for every entity.
     this.lastFrameTime += deltaTime;
-    if (this.lastFrameTime >= 100) {
+    if (this.lastFrameTime >= FRAME_DURATION_MS) {
       this.lastFrameTime = 0;
-      player.frame = (player.frame + 1) % 6;
+      player.frame = (player.frame + 1) % FRAME_COUNT;
+      for (const entity of this.entities.values()) {
+        entity.frame = (entity.frame + 1) % FRAME_COUNT;
+      }
     }
   }
 
@@ -125,7 +179,7 @@ export class GameWorldScene extends BaseScene {
       this.player.animation = 'walk';
     }
     // Keep the whole sprite on screen; feet cannot go below the ground line.
-    this.player.y = Math.max(144, Math.min(600, this.player.y));
+    this.player.y = Math.max(144, Math.min(GROUND_Y, this.player.y));
   }
 
   handleKeyUp(key: string) {
@@ -224,44 +278,30 @@ export class GameWorldScene extends BaseScene {
     });
   }
 
-  private renderCharacter(ctx: CanvasRenderingContext2D, entity: PlayerEntity) {
-    const stripKey =
-      entity.animation === 'walk'
-        ? `class_${entity.classId}_walk`
-        : entity.animation === 'attack'
-          ? `class_${entity.classId}_attack`
-          : entity.animation === 'get_hurt'
-            ? `class_${entity.classId}_get_hurt`
-            : `class_${entity.classId}`;
-    const img =
-      this.game.assetLoader.get(stripKey) ?? this.game.assetLoader.get(`class_${entity.classId}`);
-    // Strips are horizontal 6-frame sheets (e.g. 960x144 => 160x144 frames).
-    const frameWidth = img ? img.naturalWidth / 6 : 0;
+  private renderCharacter(ctx: CanvasRenderingContext2D, entity: GameEntity) {
+    const stripKey = entity.sprites[entity.animation as MonsterAnimation] ?? entity.sprites.idle;
+    const img = this.game.assetLoader.get(stripKey) ?? this.game.assetLoader.get(entity.sprites.idle);
+    // Strips are horizontal 6-frame sheets (960x144 => 160x144 frames).
+    const frameWidth = img ? img.naturalWidth / FRAME_COUNT : 160;
     const frameHeight = img ? img.naturalHeight : 144;
     const frameX = entity.frame * frameWidth;
+    const destW = frameWidth;
+    const destH = frameHeight;
 
     ctx.save();
     if (entity.facing === 'right') {
-      // flipX for right-facing
-      ctx.translate(entity.x + 80, entity.y - 144);
+      // flipX for right-facing, mirrored around the entity's center
+      ctx.translate(entity.x, entity.y - destH);
       ctx.scale(-1, 1);
       if (img) {
-        ctx.drawImage(
-          img,
-          frameX, 0, frameWidth, frameHeight,
-          -80, 0, 160, 144
-        );
+        ctx.drawImage(img, frameX, 0, frameWidth, frameHeight, -destW / 2, 0, destW, destH);
       } else {
         ctx.fillStyle = '#8b0000';
         ctx.fillRect(-40, -100, 80, 100);
       }
     } else {
       if (img) {
-        ctx.drawImage(
-          img,
-          frameX, 0, frameWidth, frameHeight,
-          entity.x - 80, entity.y - 144, 160, 144
-        );
+        ctx.drawImage(img, frameX, 0, frameWidth, frameHeight, entity.x - destW / 2, entity.y - destH, destW, destH);
       } else {
         ctx.fillStyle = '#8b0000';
         ctx.fillRect(entity.x - 40, entity.y - 100, 80, 100);
@@ -270,7 +310,9 @@ export class GameWorldScene extends BaseScene {
     ctx.restore();
 
     // Name label
-    this.drawText(entity.id === 'local' ? 'You' : entity.id, entity.x, entity.y + 20, {
+    const label = entity.label ?? (entity.id === 'local' ? 'You' : entity.id);
+    const labelY = entity.labelAbove ? entity.y - destH - 10 : entity.y + 20;
+    this.drawText(label, entity.x, labelY, {
       font: '12px monospace',
       color: '#fff',
       align: 'center',
