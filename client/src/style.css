@@ -107,9 +107,9 @@ body {
 #menu-panel {
   position: absolute;
   left: 3.5%;
-  top: 12%;
-  width: 34%;
-  height: 76%;
+  top: 10%;
+  width: 32%;
+  aspect-ratio: 440 / 640;
   background: url('/assets/ui/panels/left_menu_panel.png') center / 100% 100% no-repeat;
 }
 
@@ -170,8 +170,8 @@ body {
   bottom: 3%;
   left: 50%;
   transform: translateX(-50%);
-  width: 56%;
-  min-height: calc(var(--u) * 96);
+  width: 64%;
+  aspect-ratio: 1160 / 170;
   background: url('/assets/ui/panels/bottom_info_bar.png') center / 100% 100% no-repeat;
   display: flex;
   align-items: center;
