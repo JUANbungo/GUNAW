@@ -25,7 +25,7 @@ export class GameWorldScene extends BaseScene {
   private entities: Map<string, PlayerEntity> = new Map();
   private connected = false;
   private lastFrameTime = 0;
-  private attackElapsed = 0;
+  private actionElapsed = 0;
 
   constructor(ctx: CanvasRenderingContext2D, w: number, h: number, game: Game) {
     super(ctx, w, h);
@@ -70,12 +70,12 @@ export class GameWorldScene extends BaseScene {
     const player = this.player;
     if (!player) return;
 
-    if (player.animation === 'attack') {
-      this.attackElapsed += deltaTime;
-      if (this.attackElapsed >= 720) {
+    if (player.animation === 'attack' || player.animation === 'get_hurt') {
+      this.actionElapsed += deltaTime;
+      if (this.actionElapsed >= 720) {
         player.animation = 'idle';
         player.frame = 0;
-        this.attackElapsed = 0;
+        this.actionElapsed = 0;
       }
     }
 
@@ -92,6 +92,10 @@ export class GameWorldScene extends BaseScene {
     if (!this.player) return;
     if (key === ' ') {
       this.startAttack();
+      return;
+    }
+    if (key === 'h' || key === 'H') {
+      this.startHurt();
       return;
     }
     const speed = 4;
@@ -117,13 +121,15 @@ export class GameWorldScene extends BaseScene {
       default:
         return;
     }
-    if (this.player.animation !== 'attack') this.player.animation = 'walk';
+    if (this.player.animation !== 'attack' && this.player.animation !== 'get_hurt') {
+      this.player.animation = 'walk';
+    }
     // Keep the whole sprite on screen; feet cannot go below the ground line.
     this.player.y = Math.max(144, Math.min(600, this.player.y));
   }
 
   handleKeyUp(key: string) {
-    if (!this.player || this.player.animation === 'attack') return;
+    if (!this.player || this.player.animation === 'attack' || this.player.animation === 'get_hurt') return;
     switch (key) {
       case 'ArrowLeft':
       case 'a':
@@ -144,10 +150,18 @@ export class GameWorldScene extends BaseScene {
   }
 
   private startAttack(): void {
-    if (!this.player || this.player.animation === 'attack') return;
+    if (!this.player || this.player.animation === 'attack' || this.player.animation === 'get_hurt') return;
     this.player.animation = 'attack';
     this.player.frame = 0;
-    this.attackElapsed = 0;
+    this.actionElapsed = 0;
+  }
+
+  // Plays the get_hurt animation once; future damage handling can call this too.
+  private startHurt(): void {
+    if (!this.player || this.player.animation === 'attack' || this.player.animation === 'get_hurt') return;
+    this.player.animation = 'get_hurt';
+    this.player.frame = 0;
+    this.actionElapsed = 0;
   }
 
   render(ctx: CanvasRenderingContext2D) {
@@ -204,7 +218,7 @@ export class GameWorldScene extends BaseScene {
     }
 
     // Controls hint
-    this.drawText('WASD / Arrows to move · Space / Click to attack', 20, this.height - 20, {
+    this.drawText('WASD / Arrows to move · Space / Click to attack · H: get hurt', 20, this.height - 20, {
       font: '14px monospace',
       color: '#555',
     });
@@ -216,7 +230,9 @@ export class GameWorldScene extends BaseScene {
         ? `class_${entity.classId}_walk`
         : entity.animation === 'attack'
           ? `class_${entity.classId}_attack`
-          : `class_${entity.classId}`;
+          : entity.animation === 'get_hurt'
+            ? `class_${entity.classId}_get_hurt`
+            : `class_${entity.classId}`;
     const img =
       this.game.assetLoader.get(stripKey) ?? this.game.assetLoader.get(`class_${entity.classId}`);
     // Strips are horizontal 6-frame sheets (e.g. 960x144 => 160x144 frames).

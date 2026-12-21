@@ -32,6 +32,7 @@ export class Game {
         { key: `class_${classId}`, path: strips.idle },
         { key: `class_${classId}_walk`, path: strips.walk },
         { key: `class_${classId}_attack`, path: strips.attack },
+        { key: `class_${classId}_get_hurt`, path: strips.getHurt },
       ])
       .then(() => this.switchTo('gameworld', { classId }));
 

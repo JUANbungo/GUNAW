@@ -5,6 +5,7 @@ import { CLASSES, type ClassId } from '@gunaw/shared';
 import { initButton } from './buttons';
 import {
   CLASS_ORDER,
+  HERO_ATTACK_STRIPS,
   HERO_STRIPS,
   PEDESTAL_POSITIONS,
 } from './config';
@@ -75,6 +76,8 @@ export class ClassSelectUI {
 
   private select(id: ClassId): void {
     this.selected = id;
+    // Clicking a hero plays its attack animation once, then back to idle.
+    this.animators.get(id)?.playOnce(this.preloader.get(HERO_ATTACK_STRIPS[id]));
     this.updateInfoBar();
   }
 
