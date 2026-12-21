@@ -3,6 +3,7 @@
 
 import type { ClassId } from '@gunaw/shared';
 import { Game } from './core/Game';
+import { MusicPlayer } from './ui/audio';
 import { EmberField } from './ui/embers';
 import { ClassSelectUI } from './ui/classSelect';
 import { ModalManager } from './ui/modals';
@@ -37,24 +38,18 @@ const settings = loadSettings();
 const preloader = new Preloader();
 const embers = new EmberField(document.getElementById('ember-canvas') as HTMLCanvasElement);
 
-const menuMusic = new Audio('/assets/audio/bgm/menu.mp3');
-menuMusic.loop = true;
-menuMusic.volume = settings.musicVolume;
-let musicWanted = false;
+const music = new MusicPlayer('/assets/audio/bgm/menu.mp3', settings.musicVolume);
 
 const tryPlayMusic = () => {
-  if (!musicWanted || menuMusic.paused === false) return;
-  menuMusic.play().catch(() => {
-    // Autoplay blocked until first user gesture; retried on pointerdown below.
-  });
+  if (currentScreen !== 'mainmenu' && currentScreen !== 'classselect') return;
+  if (!music.isPaused) return;
+  music.fadeIn();
 };
 stage.addEventListener('pointerdown', tryPlayMusic);
 
 const modals = new ModalManager(settings, {
   onExitConfirm: () => window.close(),
-  onMusicVolume: (volume) => {
-    menuMusic.volume = volume;
-  },
+  onMusicVolume: (volume) => music.setVolume(volume),
 });
 
 const classSelectUI = new ClassSelectUI(preloader, {
@@ -82,16 +77,16 @@ function showScreen(name: ScreenName): void {
   }
   if (name === 'mainmenu') {
     embers.start();
-    musicWanted = true;
-    tryPlayMusic();
   } else {
     embers.stop();
+  }
+  if (name === 'mainmenu' || name === 'classselect') {
+    music.fadeIn();
   }
 }
 
 function startGame(classId: ClassId): void {
-  musicWanted = false;
-  menuMusic.pause();
+  music.fadeOut();
   modals.closeAll();
   classSelectUI.exit();
   embers.stop();
