@@ -5,12 +5,19 @@ import { HERO_FEET_Y, HERO_FRAME_COUNT, HERO_FRAME_HEIGHT, HERO_FRAME_WIDTH } fr
 
 const FRAME_DURATION_MS = 140;
 
+interface OneShot {
+  image: HTMLImageElement;
+  frame: number;
+  elapsed: number;
+}
+
 export class HeroStripAnimator {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private image: HTMLImageElement | null;
   private frame = 0;
   private elapsed = 0;
+  private oneShot: OneShot | null = null;
   private rafId = 0;
   private lastTime = 0;
   private running = false;
@@ -38,27 +45,45 @@ export class HeroStripAnimator {
     cancelAnimationFrame(this.rafId);
   }
 
+  // Plays a single animation once (e.g. attack on class select), then resumes idle.
+  playOnce(image: HTMLImageElement | null): void {
+    if (!image) return;
+    this.oneShot = { image, frame: 0, elapsed: 0 };
+  }
+
   private tick = (time: number): void => {
     if (!this.running) return;
-    this.elapsed += time - this.lastTime;
+    const delta = time - this.lastTime;
     this.lastTime = time;
 
-    if (this.elapsed >= FRAME_DURATION_MS) {
-      this.elapsed = 0;
-      this.frame = (this.frame + 1) % HERO_FRAME_COUNT;
+    if (this.oneShot) {
+      this.oneShot.elapsed += delta;
+      if (this.oneShot.elapsed >= FRAME_DURATION_MS) {
+        this.oneShot.elapsed = 0;
+        this.oneShot.frame += 1;
+        if (this.oneShot.frame >= HERO_FRAME_COUNT) this.oneShot = null;
+      }
+    } else {
+      this.elapsed += delta;
+      if (this.elapsed >= FRAME_DURATION_MS) {
+        this.elapsed = 0;
+        this.frame = (this.frame + 1) % HERO_FRAME_COUNT;
+      }
     }
 
     const ctx = this.ctx;
     ctx.clearRect(0, 0, HERO_FRAME_WIDTH, HERO_FRAME_HEIGHT);
 
-    if (this.image) {
-      const frameWidth = this.image.naturalWidth / HERO_FRAME_COUNT;
+    const image = this.oneShot?.image ?? this.image;
+    const frameIndex = this.oneShot?.frame ?? this.frame;
+    if (image) {
+      const frameWidth = image.naturalWidth / HERO_FRAME_COUNT;
       ctx.drawImage(
-        this.image,
-        this.frame * frameWidth,
+        image,
+        frameIndex * frameWidth,
         0,
         frameWidth,
-        this.image.naturalHeight,
+        image.naturalHeight,
         0,
         0,
         HERO_FRAME_WIDTH,
