@@ -24,13 +24,6 @@ export const ASSET_PATHS = {
       harimau_kelam: '/assets/sprites/bosses/harimau_kelam.png',
     },
   },
-  ui: {
-    buttonNormal: '/assets/ui/button_normal.png',
-    buttonHover: '/assets/ui/button_hover.png',
-    buttonDown: '/assets/ui/button_down.png',
-    panel: '/assets/ui/panel.png',
-    cursor: '/assets/ui/cursor.png',
-  },
   bgm: {
     menu: '/assets/audio/bgm/menu.mp3',
     sanctuary: '/assets/audio/bgm/sanctuary.mp3',

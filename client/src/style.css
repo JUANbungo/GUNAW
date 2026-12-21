@@ -1,0 +1,281 @@
+/* GUNAW UI — responsive 16:9 stage.
+   All sizes are expressed in design pixels via --u (1 design px = stageWidth / 1344),
+   set by main.ts on resize, so the whole UI scales with the stage. */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: #060608;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  overflow: hidden;
+  font-family: 'Times New Roman', serif;
+}
+
+#stage {
+  --u: 1px;
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #0a0a0f;
+}
+
+.hidden { display: none !important; }
+
+.screen { position: absolute; inset: 0; }
+
+.bg-loading {
+  background: url('/assets/ui/backgrounds_pixel/loading_bg_fallback.png') center / cover no-repeat;
+}
+.bg-menu {
+  background: url('/assets/ui/backgrounds_pixel/menu_bg_fallback.png') center / cover no-repeat;
+}
+.bg-classselect {
+  background: url('/assets/ui/backgrounds_pixel/class_select_bg_fallback.png') center / cover no-repeat;
+}
+
+.ui-img { user-select: none; -webkit-user-drag: none; }
+
+/* ---------- Loading screen ---------- */
+
+#loading-title-banner {
+  position: absolute;
+  top: 10%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 36%;
+  height: auto;
+}
+
+#loading-bottom {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  transform: translateX(-50%);
+  width: 64%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+#loading-status {
+  font-size: calc(var(--u) * 28);
+  color: #c0a060;
+  letter-spacing: calc(var(--u) * 2);
+  margin-bottom: calc(var(--u) * 14);
+  text-shadow: 0 0 calc(var(--u) * 8) #000;
+}
+
+#loading-bar {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 860 / 56;
+}
+
+#loading-bar-frame { width: 100%; height: 100%; display: block; }
+
+/* Fill is clipped to the frame's inner trough (x=30, y=14, w=800, h=28 of 860x56). */
+#loading-bar-fill {
+  position: absolute;
+  left: 3.4884%;
+  top: 25%;
+  width: 93.0233%;
+  height: 50%;
+  clip-path: inset(0 100% 0 0);
+}
+
+#loading-footer {
+  margin-top: calc(var(--u) * 14);
+  font-size: calc(var(--u) * 20);
+  font-style: italic;
+  color: #6a5a3a;
+}
+
+/* ---------- Main menu ---------- */
+
+#ember-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#menu-panel {
+  position: absolute;
+  left: 3.5%;
+  top: 12%;
+  width: 34%;
+  height: 76%;
+  background: url('/assets/ui/panels/left_menu_panel.png') center / 100% 100% no-repeat;
+}
+
+#menu-title-banner {
+  position: absolute;
+  top: calc(var(--u) * -64);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 92%;
+  height: auto;
+}
+
+#menu-buttons {
+  position: absolute;
+  top: 24%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 22);
+}
+
+.menu-btn { width: calc(var(--u) * 360); height: auto; cursor: pointer; }
+
+#menu-footer {
+  position: absolute;
+  bottom: calc(var(--u) * 18);
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: calc(var(--u) * 20);
+  font-style: italic;
+  color: #6a5a3a;
+}
+
+/* ---------- Class select ---------- */
+
+#choose-class-banner {
+  position: absolute;
+  top: 2%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 40%;
+  height: auto;
+}
+
+.hero-canvas {
+  position: absolute;
+  width: calc(var(--u) * 160);
+  height: calc(var(--u) * 144);
+  transform: translateX(-50%);
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+
+#class-info-bar {
+  position: absolute;
+  bottom: 3%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 56%;
+  min-height: calc(var(--u) * 96);
+  background: url('/assets/ui/panels/bottom_info_bar.png') center / 100% 100% no-repeat;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 20);
+  padding: calc(var(--u) * 14) calc(var(--u) * 36);
+}
+
+#class-nameplate { height: calc(var(--u) * 68); width: auto; }
+
+#class-info-name {
+  font-size: calc(var(--u) * 30);
+  font-weight: bold;
+  color: var(--class-accent, #c0a060);
+  letter-spacing: calc(var(--u) * 1);
+}
+
+#class-info-role {
+  font-size: calc(var(--u) * 20);
+  color: #b8a888;
+  margin-top: calc(var(--u) * 4);
+}
+
+.screen-btn { width: calc(var(--u) * 240); height: auto; cursor: pointer; position: absolute; bottom: calc(var(--u) * 30); }
+#btn-back { left: calc(var(--u) * 30); }
+#btn-play { right: calc(var(--u) * 30); }
+.screen-btn.disabled { opacity: 0.35; pointer-events: none; }
+
+/* ---------- Game canvas ---------- */
+
+#game-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  background: #0a0a0f;
+}
+
+/* ---------- Modals ---------- */
+
+.modal-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: rgba(5, 5, 10, 0.72);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.modal-box {
+  width: calc(var(--u) * 620);
+  padding: calc(var(--u) * 56) calc(var(--u) * 72);
+  text-align: center;
+  color: #d8c9a3;
+}
+
+.modal-frame-bg { background: url('/assets/ui/panels/modal_frame.png') center / 100% 100% no-repeat; }
+
+.modal-title {
+  font-size: calc(var(--u) * 34);
+  font-weight: bold;
+  color: #c0a060;
+  letter-spacing: calc(var(--u) * 3);
+  margin-bottom: calc(var(--u) * 26);
+}
+
+.modal-text { font-size: calc(var(--u) * 22); line-height: 1.5; }
+.modal-text strong { color: #c0a060; }
+
+.modal-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: calc(var(--u) * 24);
+  font-size: calc(var(--u) * 22);
+  margin: calc(var(--u) * 16) 0;
+  cursor: pointer;
+}
+
+.modal-row input[type='range'] { width: 50%; accent-color: #c0a060; cursor: pointer; }
+.modal-row input[type='checkbox'] { width: calc(var(--u) * 26); height: calc(var(--u) * 26); accent-color: #c0a060; cursor: pointer; }
+
+.modal-buttons {
+  display: flex;
+  justify-content: center;
+  gap: calc(var(--u) * 30);
+  margin-top: calc(var(--u) * 30);
+}
+
+.modal-btn { width: calc(var(--u) * 240); height: auto; cursor: pointer; }
+
+/* ---------- CRT scanlines ---------- */
+
+#crt-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.22) 0,
+    rgba(0, 0, 0, 0.22) calc(var(--u) * 2),
+    transparent calc(var(--u) * 2),
+    transparent calc(var(--u) * 4)
+  );
+}
