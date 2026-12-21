@@ -1,0 +1,46 @@
+[
+  {
+    "id": "maranasura",
+    "name": "Maranasura",
+    "title": "The First Corrupted",
+    "zoneId": "zone_abo",
+    "level": 60,
+    "maxHp": 500000,
+    "description": "The beast rider who brought the Eclipse of Ash. Lord of the Abo Depths.",
+    "schedule": "0 0 * * *",
+    "spritePath": "/assets/sprites/bosses/maranasura.png"
+  },
+  {
+    "id": "suriyakan",
+    "name": "Suriyakan",
+    "title": "The Sun-Eater",
+    "zoneId": "zone_suriyakan",
+    "level": 50,
+    "maxHp": 200000,
+    "description": "Corrupted rider of the waste. Devours the light itself.",
+    "schedule": "0 6 * * *",
+    "spritePath": "/assets/sprites/bosses/suriyakan.png"
+  },
+  {
+    "id": "raktabahu",
+    "name": "Raktabahu",
+    "title": "The Crimson Claw",
+    "zoneId": "zone_rakta",
+    "level": 40,
+    "maxHp": 150000,
+    "description": "Beast rider of the highlands, dripping in crimson.",
+    "schedule": "0 12 * * *",
+    "spritePath": "/assets/sprites/bosses/raktabahu.png"
+  },
+  {
+    "id": "harimau_kelam",
+    "name": "Harimau Kelam",
+    "title": "The Black Tiger",
+    "zoneId": "zone_kabut",
+    "level": 30,
+    "maxHp": 100000,
+    "description": "The dark tiger of the mistlands. Stalks unseen.",
+    "schedule": "0 18 * * *",
+    "spritePath": "/assets/sprites/bosses/harimau_kelam.png"
+  }
+]

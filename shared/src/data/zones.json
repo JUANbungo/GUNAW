@@ -1,0 +1,67 @@
+[
+  {
+    "id": "hub_lantern",
+    "name": "Sanctuary of the Last Lantern",
+    "isHub": true,
+    "description": "The last safe haven. Guide NPC: Master Juan Bungo.",
+    "spawnX": 400,
+    "spawnY": 136,
+    "bounds": { "width": 1280, "height": 720 },
+    "bgm": "/assets/audio/bgm/sanctuary.mp3"
+  },
+  {
+    "id": "zone_balang",
+    "name": "Balang Coast",
+    "isHub": false,
+    "description": "A storm-battered coastline where the Eclipse of Ash first fell.",
+    "spawnX": 100,
+    "spawnY": 136,
+    "bounds": { "width": 2048, "height": 720 },
+    "recommendedLevel": 1,
+    "bgm": "/assets/audio/bgm/balang.mp3"
+  },
+  {
+    "id": "zone_kabut",
+    "name": "Kabut Mistlands",
+    "isHub": false,
+    "description": "Endless mist shrouds this land. Lost travelers whisper of Harimau Kelam.",
+    "spawnX": 100,
+    "spawnY": 136,
+    "bounds": { "width": 2048, "height": 720 },
+    "recommendedLevel": 10,
+    "bgm": "/assets/audio/bgm/kabut.mp3"
+  },
+  {
+    "id": "zone_rakta",
+    "name": "Rakta Highlands",
+    "isHub": false,
+    "description": "Crimson skies over jagged peaks. Home of the beast rider Raktabahu.",
+    "spawnX": 100,
+    "spawnY": 136,
+    "bounds": { "width": 2048, "height": 720 },
+    "recommendedLevel": 20,
+    "bgm": "/assets/audio/bgm/rakta.mp3"
+  },
+  {
+    "id": "zone_suriyakan",
+    "name": "Suriyakan Waste",
+    "isHub": false,
+    "description": "A sun-scorched wasteland ruled by the corrupted Suriyakan.",
+    "spawnX": 100,
+    "spawnY": 136,
+    "bounds": { "width": 2048, "height": 720 },
+    "recommendedLevel": 35,
+    "bgm": "/assets/audio/bgm/suriyakan.mp3"
+  },
+  {
+    "id": "zone_abo",
+    "name": "Abo Depths",
+    "isHub": false,
+    "description": "The deepest chasm. Maranasura's domain, where the Eclipse began.",
+    "spawnX": 100,
+    "spawnY": 136,
+    "bounds": { "width": 2048, "height": 720 },
+    "recommendedLevel": 50,
+    "bgm": "/assets/audio/bgm/abo.mp3"
+  }
+]

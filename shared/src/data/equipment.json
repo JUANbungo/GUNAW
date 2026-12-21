@@ -1,0 +1,62 @@
+[
+  {
+    "id": "iron_sword",
+    "name": "Iron Sword",
+    "slot": "main_hand",
+    "levelReq": 1,
+    "classReq": ["penitente", "bayang"],
+    "stats": { "STR": 5 },
+    "enhancement": 0,
+    "spritePath": "/assets/sprites/items/iron_sword.png"
+  },
+  {
+    "id": "apprentice_robe",
+    "name": "Apprentice Robe",
+    "slot": "chest",
+    "levelReq": 1,
+    "classReq": ["ruesi", "penitente"],
+    "stats": { "SPI": 3, "RES": 2 },
+    "enhancement": 0,
+    "spritePath": "/assets/sprites/items/apprentice_robe.png"
+  },
+  {
+    "id": "hunter_bow",
+    "name": "Hunter Bow",
+    "slot": "main_hand",
+    "levelReq": 1,
+    "classReq": ["dhanur"],
+    "stats": { "AGI": 4, "STR": 2 },
+    "enhancement": 0,
+    "spritePath": "/assets/sprites/items/hunter_bow.png"
+  },
+  {
+    "id": "shadow_dagger",
+    "name": "Shadow Dagger",
+    "slot": "main_hand",
+    "levelReq": 1,
+    "classReq": ["bayang"],
+    "stats": { "AGI": 5 },
+    "enhancement": 0,
+    "spritePath": "/assets/sprites/items/shadow_dagger.png"
+  },
+  {
+    "id": "lantern_artifact",
+    "name": "Eternal Lantern Shard",
+    "slot": "artifact_1",
+    "levelReq": 10,
+    "classReq": ["penitente", "ruesi", "dhanur", "bayang"],
+    "stats": { "STR": 2, "AGI": 2, "SPI": 2, "RES": 2 },
+    "enhancement": 0,
+    "spritePath": "/assets/sprites/items/lantern_artifact.png"
+  },
+  {
+    "id": "ashen_ring",
+    "name": "Ashen Ring",
+    "slot": "ring_1",
+    "levelReq": 5,
+    "classReq": ["penitente", "ruesi", "dhanur", "bayang"],
+    "stats": { "RES": 3 },
+    "enhancement": 0,
+    "spritePath": "/assets/sprites/items/ashen_ring.png"
+  }
+]

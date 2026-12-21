@@ -1,0 +1,54 @@
+[
+  {
+    "id": "penitente",
+    "name": "Penitente",
+    "description": "A devout warrior clad in penitential armor. Masters melee combat and divine protection.",
+    "role": "Warrior",
+    "baseStats": { "STR": 12, "AGI": 6, "SPI": 4, "RES": 10 },
+    "baseHp": 150,
+    "baseMp": 50,
+    "spritePath": "/assets/sprites/classes/penitente.png",
+    "projectile": null
+  },
+  {
+    "id": "ruesi",
+    "name": "Ruesi",
+    "description": "A battle-scarred mage channeling forbidden flame. Commands fireball projectiles.",
+    "role": "Mage",
+    "baseStats": { "STR": 4, "AGI": 6, "SPI": 14, "RES": 6 },
+    "baseHp": 80,
+    "baseMp": 150,
+    "spritePath": "/assets/sprites/classes/ruesi.png",
+    "projectile": {
+      "path": "/assets/sprites/projectiles/fireball.png",
+      "width": 64,
+      "height": 48
+    }
+  },
+  {
+    "id": "dhanur",
+    "name": "Dhanur",
+    "description": "An elven archer of the old woodlands. Fires precise arrow projectiles from range.",
+    "role": "Archer",
+    "baseStats": { "STR": 8, "AGI": 12, "SPI": 6, "RES": 6 },
+    "baseHp": 100,
+    "baseMp": 80,
+    "spritePath": "/assets/sprites/classes/dhanur.png",
+    "projectile": {
+      "path": "/assets/sprites/projectiles/arrow.png",
+      "width": 80,
+      "height": 32
+    }
+  },
+  {
+    "id": "bayang",
+    "name": "Bayang",
+    "description": "A shadowy rogue of the night. Strikes from stealth with blades and cunning.",
+    "role": "Rogue",
+    "baseStats": { "STR": 8, "AGI": 14, "SPI": 4, "RES": 6 },
+    "baseHp": 90,
+    "baseMp": 70,
+    "spritePath": "/assets/sprites/classes/bayang.png",
+    "projectile": null
+  }
+]
