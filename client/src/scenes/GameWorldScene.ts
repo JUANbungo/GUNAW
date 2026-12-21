@@ -43,7 +43,7 @@ export class GameWorldScene extends BaseScene {
       id: 'local',
       classId: this.classId,
       x: 640,
-      y: 136,
+      y: 600,
       facing: 'left',
       animation: 'idle',
       frame: 0,
@@ -68,9 +68,10 @@ export class GameWorldScene extends BaseScene {
 
   update(deltaTime: number) {
     // Animate frames at ~10 FPS
-    if (deltaTime - this.lastFrameTime > 100) {
+    this.lastFrameTime += deltaTime;
+    if (this.lastFrameTime >= 100) {
+      this.lastFrameTime = 0;
       this.animationFrame = (this.animationFrame + 1) % 6;
-      this.lastFrameTime = deltaTime;
       if (this.player) this.player.frame = this.animationFrame;
     }
   }
@@ -101,8 +102,8 @@ export class GameWorldScene extends BaseScene {
         this.player.y += speed;
         break;
     }
-    // Clamp to ground
-    this.player.y = Math.max(136, Math.min(600, this.player.y));
+    // Keep the whole sprite on screen; feet cannot go below the ground line.
+    this.player.y = Math.max(144, Math.min(600, this.player.y));
   }
 
   render(ctx: CanvasRenderingContext2D) {
@@ -167,7 +168,9 @@ export class GameWorldScene extends BaseScene {
 
   private renderCharacter(ctx: CanvasRenderingContext2D, entity: PlayerEntity) {
     const img = this.game.assetLoader.get(`class_${entity.classId}`);
-    const frameWidth = 160 / 6; // 6 frames per animation
+    // Strips are horizontal 6-frame sheets (e.g. 960x144 => 160x144 frames).
+    const frameWidth = img ? img.naturalWidth / 6 : 0;
+    const frameHeight = img ? img.naturalHeight : 144;
     const frameX = entity.frame * frameWidth;
 
     ctx.save();
@@ -178,7 +181,7 @@ export class GameWorldScene extends BaseScene {
       if (img) {
         ctx.drawImage(
           img,
-          frameX, 0, frameWidth, 144,
+          frameX, 0, frameWidth, frameHeight,
           -80, 0, 160, 144
         );
       } else {
@@ -189,7 +192,7 @@ export class GameWorldScene extends BaseScene {
       if (img) {
         ctx.drawImage(
           img,
-          frameX, 0, frameWidth, 144,
+          frameX, 0, frameWidth, frameHeight,
           entity.x - 80, entity.y - 144, 160, 144
         );
       } else {
