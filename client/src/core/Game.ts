@@ -4,6 +4,7 @@
 import type { ClassId } from '@gunaw/shared';
 import { GameWorldScene } from '../scenes/GameWorldScene';
 import { ASSET_PATHS, CANVAS_HEIGHT, CANVAS_WIDTH } from '../utils/constants';
+import { CLASS_PORTRAIT_PATHS } from '../ui/config';
 import { MONSTER_TYPES, monsterAssetKey, monsterAssetPath, type MonsterAnimation } from '../utils/monsters';
 import { AssetLoader } from './AssetLoader';
 import { BaseScene } from './BaseScene';
@@ -42,6 +43,7 @@ export class Game {
       assets.push({ key: `class_${cid}_walk`, path: strips.walk });
       assets.push({ key: `class_${cid}_attack`, path: strips.attack });
       assets.push({ key: `class_${cid}_get_hurt`, path: strips.getHurt });
+      assets.push({ key: `portrait_${cid}`, path: CLASS_PORTRAIT_PATHS[cid] });
     }
     const monsterAnims: MonsterAnimation[] = ['idle', 'walk', 'attack', 'get_hurt', 'death'];
     for (const type of MONSTER_TYPES) {

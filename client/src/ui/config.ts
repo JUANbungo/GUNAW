@@ -21,8 +21,16 @@ const BUTTON_BASE_PATHS = [
   'btn_cancel',
 ] as const;
 
+export const CLASS_PORTRAIT_PATHS: Record<string, string> = {
+  penitente: '/assets/portraits/penitente.png',
+  bayang: '/assets/portraits/bayang.png',
+  dhanur: '/assets/portraits/dhanur.png',
+  ruesi: '/assets/portraits/ruesi.png',
+};
+
 export const UI_IMAGE_PATHS: string[] = [
   ...Object.values(BACKGROUNDS),
+  ...Object.values(CLASS_PORTRAIT_PATHS),
   '/assets/ui/banners/title_banner.png',
   '/assets/ui/panels/left_menu_panel.png',
   '/assets/ui/panels/modal_frame.png',

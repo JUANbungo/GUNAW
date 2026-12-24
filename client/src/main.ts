@@ -1,4 +1,4 @@
-// Entry point — screen flow: Loading -> Main Menu -> Game world (no class select).
+// Entry point — screen flow: Loading -> Main Menu -> Class select -> Game world.
 // Menu screens are DOM/CSS inside a responsive 16:9 stage; the canvas is used for gameplay.
 
 import type { ClassId } from '@gunaw/shared';
@@ -12,10 +12,7 @@ import { loadSettings } from './ui/settings';
 import { STAGE_WIDTH, UI_IMAGE_PATHS, SFX_PATHS } from './ui/config';
 import './style.css';
 
-type ScreenName = 'loading' | 'mainmenu';
-
-// Default party leader; switch in-game via the character panel (C, keys 1-4).
-const DEFAULT_CLASS: ClassId = 'penitente';
+type ScreenName = 'loading' | 'mainmenu' | 'classselect';
 
 const stage = document.getElementById('stage')!;
 const gameCanvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -32,6 +29,7 @@ applyStageScale();
 const screens: Record<ScreenName, HTMLElement> = {
   loading: document.getElementById('screen-loading')!,
   mainmenu: document.getElementById('screen-mainmenu')!,
+  classselect: document.getElementById('screen-classselect')!,
 };
 let currentScreen: ScreenName = 'loading';
 
@@ -56,10 +54,15 @@ const modals = new ModalManager(settings, {
 });
 
 initMainMenu({
-  onStart: () => startGame(DEFAULT_CLASS),
+  onStart: () => showScreen('classselect'),
   onOptions: () => modals.open('options'),
   onExit: () => modals.open('exit'),
   onCredits: () => modals.open('credits'),
+});
+
+// Class select: the four portraits sit side by side; click one to start.
+document.querySelectorAll<HTMLElement>('#class-portraits .class-card').forEach((card) => {
+  card.addEventListener('click', () => startGame(card.dataset.class as ClassId));
 });
 
 function showScreen(name: ScreenName): void {

@@ -25,6 +25,8 @@ interface GameEntity {
   patrol?: { minX: number; maxX: number; dir: 1 | -1; speed: number };
   hp: number;
   maxHp: number;
+  mana: number;
+  maxMana: number;
   damage: number;
   attackRange: number;
   attackCooldown: number;
@@ -102,6 +104,7 @@ const MELEE_HIT_DELAY_MS = 250;
 interface ClassDef {
   name: string;
   maxHp: number;
+  maxMana: number;
   damage: number;
   defense: number;
   cooldown: number;
@@ -109,10 +112,10 @@ interface ClassDef {
 }
 
 const CLASSES: Record<ClassId, ClassDef> = {
-  penitente: { name: 'Penitente', maxHp: 180, damage: 15, defense: 5, cooldown: 800, range: MELEE_RANGE },
-  bayang: { name: 'Bayang', maxHp: 130, damage: 18, defense: 3, cooldown: 600, range: MELEE_RANGE },
-  dhanur: { name: 'Dhanur', maxHp: 110, damage: 12, defense: 2, cooldown: 800, range: RANGED_RANGE },
-  ruesi: { name: 'Ruesi', maxHp: 100, damage: 16, defense: 1, cooldown: 900, range: RANGED_RANGE },
+  penitente: { name: 'Penitente', maxHp: 180, maxMana: 100, damage: 15, defense: 5, cooldown: 800, range: MELEE_RANGE },
+  bayang: { name: 'Bayang', maxHp: 130, maxMana: 80, damage: 18, defense: 3, cooldown: 600, range: MELEE_RANGE },
+  dhanur: { name: 'Dhanur', maxHp: 110, maxMana: 120, damage: 12, defense: 2, cooldown: 800, range: RANGED_RANGE },
+  ruesi: { name: 'Ruesi', maxHp: 100, maxMana: 150, damage: 16, defense: 1, cooldown: 900, range: RANGED_RANGE },
 };
 const CLASS_ORDER: ClassId[] = ['penitente', 'bayang', 'dhanur', 'ruesi'];
 
@@ -127,6 +130,8 @@ const FLOAT_DURATION_MS = 1200;
 const GROUND_Y = 600;
 const CHARACTER_SCALE = 1.0;
 const GACHA_COST = 50;
+const MANA_REGEN_PER_SEC = 6;
+const MANA_ON_KILL = 10;
 
 const MONSTER_BASE_HP = 30;
 const MONSTER_HP_PER_STAGE = 5;
@@ -165,6 +170,7 @@ export class GameWorldScene extends BaseScene {
   private innTimer = 0;
   private showCharacter = false;
   private showInventory = false;
+  private classPortraitRects: { classId: ClassId; x: number; y: number; size: number }[] = [];
 
   constructor(ctx: CanvasRenderingContext2D, w: number, h: number, game: Game) {
     super(ctx, w, h);
@@ -202,6 +208,8 @@ export class GameWorldScene extends BaseScene {
       sprites: this.classSprites(this.classId),
       hp: 1,
       maxHp: 1,
+      mana: 0,
+      maxMana: 1,
       damage: 1,
       attackRange: MELEE_RANGE,
       attackCooldown: 800,
@@ -211,6 +219,7 @@ export class GameWorldScene extends BaseScene {
     };
     this.recomputeStats();
     this.player.hp = this.player.maxHp;
+    this.player.mana = this.player.maxMana;
 
     this.spawnStage(this.stage);
 
@@ -236,21 +245,25 @@ export class GameWorldScene extends BaseScene {
     const weapon = this.inventory.find((i) => i.equipped && i.slot === 'weapon');
     const armor = this.inventory.find((i) => i.equipped && i.slot === 'armor');
     player.maxHp = cls.maxHp + (level - 1) * 10 + (armor?.hp ?? 0);
+    player.maxMana = cls.maxMana + (level - 1) * 5;
     player.damage = cls.damage + (level - 1) * 2 + (weapon?.attack ?? 0);
     this.stats.defense = cls.defense + (level - 1) + (armor?.defense ?? 0);
     player.attackRange = cls.range;
     player.attackCooldown = cls.cooldown;
     player.hp = Math.min(player.hp, player.maxHp);
+    player.mana = Math.min(player.mana, player.maxMana);
   }
 
   private switchClass(classId: ClassId): void {
     const player = this.player;
     if (!player || classId === this.classId) return;
     const hpRatio = player.maxHp > 0 ? player.hp / player.maxHp : 1;
+    const manaRatio = player.maxMana > 0 ? player.mana / player.maxMana : 1;
     this.classId = classId;
     player.sprites = this.classSprites(classId);
     this.recomputeStats();
     player.hp = Math.max(1, Math.round(player.maxHp * hpRatio));
+    player.mana = Math.round(player.maxMana * manaRatio);
     this.float(`Switched to ${CLASSES[classId].name}!`, player.x, player.y - 190, '#0ff');
   }
 
@@ -316,6 +329,8 @@ export class GameWorldScene extends BaseScene {
       },
       hp,
       maxHp: hp,
+      mana: 0,
+      maxMana: 0,
       damage,
       attackRange: 140,
       attackCooldown: cooldown,
@@ -420,6 +435,7 @@ export class GameWorldScene extends BaseScene {
       this.stats.level += 1;
       this.recomputeStats();
       player.hp = player.maxHp;
+      player.mana = player.maxMana;
       this.game.sfx?.play('sfx_skill', 0.7);
       this.float(`Level up! Lv ${this.stats.level}`, player.x, player.y - 200, '#fc0');
     }
@@ -440,6 +456,7 @@ export class GameWorldScene extends BaseScene {
         player.x = 640;
         player.y = GROUND_Y;
         player.hp = player.maxHp;
+        player.mana = player.maxMana;
         player.dead = false;
         player.animation = 'idle';
         player.frame = 0;
@@ -484,6 +501,9 @@ export class GameWorldScene extends BaseScene {
     }
 
     this.updateAction(player, deltaTime);
+
+    // Mana regenerates over time during battle.
+    player.mana = Math.min(player.maxMana, player.mana + (MANA_REGEN_PER_SEC * deltaTime) / 1000);
 
     // Fully automatic: move toward the nearest monster and auto-attack.
     const target = this.nearestMonster(player);
@@ -694,6 +714,9 @@ export class GameWorldScene extends BaseScene {
       target.actionElapsed = 0;
       this.game.sfx?.play('sfx_death', target.isBoss ? 1 : 0.6);
       this.gainXp(target.isBoss ? 50 : 10);
+      if (this.player) {
+        this.player.mana = Math.min(this.player.maxMana, this.player.mana + MANA_ON_KILL);
+      }
       // Every slain monster drops a chest; bosses drop a Soul Stone chest.
       this.chests.push({
         x: target.x,
@@ -740,8 +763,17 @@ export class GameWorldScene extends BaseScene {
     }
   }
 
-  handleClick(): void {
-    // Fully automatic: no click-to-attack.
+  handleClick(x: number, y: number): void {
+    // Fully automatic combat: clicks are only used to pick a class
+    // from the character panel's portrait row.
+    if (!this.showCharacter) return;
+    const hit = this.classPortraitRects.find(
+      (r) => x >= r.x && x <= r.x + r.size && y >= r.y && y <= r.y + r.size
+    );
+    if (hit) {
+      this.switchClass(hit.classId);
+      this.showCharacter = false;
+    }
   }
 
   private startAttack(): void {
@@ -801,6 +833,9 @@ export class GameWorldScene extends BaseScene {
         align: 'center',
       });
     }
+
+    // Left-side hero HUD: portrait with HP and Mana bars.
+    this.renderHeroHud(ctx);
 
     // Connection status
     this.drawText(
@@ -870,8 +905,8 @@ export class GameWorldScene extends BaseScene {
 
   private renderCharacterPanel(ctx: CanvasRenderingContext2D): void {
     const player = this.player;
-    const w = 460;
-    const h = 320;
+    const w = 520;
+    const h = 370;
     const x = this.width / 2 - w / 2;
     const y = this.height / 2 - h / 2;
     ctx.fillStyle = 'rgba(10, 8, 16, 0.92)';
@@ -882,21 +917,96 @@ export class GameWorldScene extends BaseScene {
     const lines = [
       'CHARACTER',
       `Class: ${CLASSES[this.classId].name}`,
-      `Level: ${this.stats.level}   HP: ${player?.hp ?? 0} / ${player?.maxHp ?? 0}`,
+      `Level: ${this.stats.level}   HP: ${Math.ceil(player?.hp ?? 0)} / ${player?.maxHp ?? 0}`,
+      `Mana: ${Math.floor(player?.mana ?? 0)} / ${player?.maxMana ?? 0}`,
       `Attack: ${player?.damage ?? 0}   Defense: ${this.stats.defense}`,
       `XP: ${this.stats.xp} / ${this.xpToNext(this.stats.level)}`,
       `Gold: ${this.gold}   Stones: ${this.soulStones}`,
       '',
-      'Switch class:',
-      ...CLASS_ORDER.map((id, i) => `${i + 1}. ${CLASSES[id].name}${id === this.classId ? ' (equipped)' : ''}`),
-      '',
-      '1-4 to switch · C to close',
+      'Click a portrait to switch class (or keys 1-4):',
     ];
     lines.forEach((line, i) => {
       this.drawText(line, x + 24, y + 34 + i * 22, {
         font: i === 0 ? 'bold 20px "Times New Roman", serif' : '15px monospace',
         color: i === 0 ? '#c0a060' : '#fff',
       });
+    });
+
+    // Portrait row: adjacent class portraits, click to switch.
+    this.classPortraitRects = [];
+    const size = 96;
+    const px = x + (w - size * CLASS_ORDER.length) / 2;
+    const py = y + 226;
+    CLASS_ORDER.forEach((id, i) => {
+      const rx = px + i * size;
+      const img = this.game.assetLoader.get(`portrait_${id}`);
+      if (img) {
+        ctx.drawImage(img, 0, 0, img.naturalWidth, img.naturalHeight, rx, py, size, size);
+      } else {
+        ctx.fillStyle = '#222';
+        ctx.fillRect(rx, py, size, size);
+      }
+      const active = id === this.classId;
+      ctx.strokeStyle = active ? '#0ff' : '#4a3a22';
+      ctx.lineWidth = active ? 3 : 1;
+      ctx.strokeRect(rx, py, size, size);
+      this.drawText(`${i + 1}. ${CLASSES[id].name}`, rx + size / 2, py + size + 18, {
+        font: '12px monospace',
+        color: active ? '#0ff' : '#fff',
+        align: 'center',
+      });
+      this.classPortraitRects.push({ classId: id, x: rx, y: py, size });
+    });
+    this.drawText('C to close', x + w - 24, y + h - 16, {
+      font: '12px monospace',
+      color: '#888',
+      align: 'right',
+    });
+  }
+
+  /** Left-side hero HUD: class portrait with HP and Mana bars. */
+  private renderHeroHud(ctx: CanvasRenderingContext2D): void {
+    const player = this.player;
+    if (!player) return;
+    const x = 20;
+    const y = 20;
+    const size = 96;
+
+    ctx.fillStyle = 'rgba(10, 8, 16, 0.85)';
+    ctx.fillRect(x - 4, y - 4, size + 8, size + 8);
+    const img = this.game.assetLoader.get(`portrait_${this.classId}`);
+    if (img) {
+      ctx.drawImage(img, 0, 0, img.naturalWidth, img.naturalHeight, x, y, size, size);
+    }
+    ctx.strokeStyle = '#c0a060';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x - 4, y - 4, size + 8, size + 8);
+
+    const barX = x + size + 12;
+    const barW = 180;
+    this.drawText(`${CLASSES[this.classId].name}  Lv ${this.stats.level}`, barX, y + 14, {
+      font: 'bold 16px monospace',
+      color: '#e8d9b0',
+    });
+
+    const hpY = y + 26;
+    ctx.fillStyle = '#301010';
+    ctx.fillRect(barX, hpY, barW, 14);
+    ctx.fillStyle = '#3fbf3f';
+    ctx.fillRect(barX, hpY, barW * (player.maxHp > 0 ? player.hp / player.maxHp : 0), 14);
+    this.drawText(`HP ${Math.ceil(player.hp)} / ${player.maxHp}`, barX + barW + 8, hpY + 12, {
+      font: '12px monospace',
+      color: '#fff',
+    });
+
+    const mpY = hpY + 20;
+    ctx.fillStyle = '#101830';
+    ctx.fillRect(barX, mpY, barW, 14);
+    ctx.fillStyle = '#3a6ff0';
+    ctx.fillRect(barX, mpY, barW * (player.maxMana > 0 ? player.mana / player.maxMana : 0), 14);
+    this.drawText(`MP ${Math.floor(player.mana)} / ${player.maxMana}`, barX + barW + 8, mpY + 12, {
+      font: '12px monospace',
+      color: '#fff',
     });
   }
 
