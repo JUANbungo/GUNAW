@@ -51,11 +51,11 @@ export class ClassSelectUI {
     }
 
     const back = document.getElementById('btn-back') as HTMLImageElement;
-    initButton(back, '/assets/ui/buttons/btn_back');
+    initButton(back, `${import.meta.env.BASE_URL}assets/ui/buttons/btn_back`);
     back.addEventListener('click', () => this.handlers.onBack());
 
     this.playButton = document.getElementById('btn-play') as HTMLImageElement;
-    initButton(this.playButton, '/assets/ui/buttons/btn_play');
+    initButton(this.playButton, `${import.meta.env.BASE_URL}assets/ui/buttons/btn_play`);
     this.playButton.addEventListener('click', () => {
       if (this.selected) this.handlers.onPlay(this.selected);
     });
@@ -105,7 +105,7 @@ export class ClassSelectUI {
       nameEl.textContent = CLASSES[active].name.toUpperCase();
       roleEl.textContent = CLASSES[active].role;
       barEl.style.setProperty('--class-accent', PEDESTAL_POSITIONS[active].accent);
-      nameplate.src = `/assets/ui/panels/nameplate_${active}.png`;
+      nameplate.src = `${import.meta.env.BASE_URL}assets/ui/panels/nameplate_${active}.png`;
       nameplate.classList.remove('hidden');
       this.portrait.src = HERO_PORTRAITS[active];
       this.portrait.classList.remove('hidden');
