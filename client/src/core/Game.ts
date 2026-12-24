@@ -7,6 +7,7 @@ import { ASSET_PATHS, CANVAS_HEIGHT, CANVAS_WIDTH } from '../utils/constants';
 import { MONSTER_TYPES, monsterAssetKey, monsterAssetPath, type MonsterAnimation } from '../utils/monsters';
 import { AssetLoader } from './AssetLoader';
 import { BaseScene } from './BaseScene';
+import type { SfxPlayer } from '../ui/audio';
 
 type SceneName = 'gameworld';
 
@@ -18,6 +19,8 @@ export class Game {
   assetLoader: AssetLoader;
   /** Called when the player chooses to return to the main menu. */
   onExitToMenu: (() => void) | null = null;
+  /** Sound effects player, assigned by the app entry point. */
+  sfx: SfxPlayer | null = null;
   private stopped = false;
   private lastTime = 0;
 

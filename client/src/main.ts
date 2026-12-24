@@ -3,13 +3,13 @@
 
 import type { ClassId } from '@gunaw/shared';
 import { Game } from './core/Game';
-import { MusicPlayer } from './ui/audio';
+import { MusicPlayer, SfxPlayer } from './ui/audio';
 import { EmberField } from './ui/embers';
 import { ModalManager } from './ui/modals';
 import { initMainMenu } from './ui/mainMenu';
 import { Preloader } from './ui/preloader';
 import { loadSettings } from './ui/settings';
-import { STAGE_WIDTH, UI_IMAGE_PATHS } from './ui/config';
+import { STAGE_WIDTH, UI_IMAGE_PATHS, SFX_PATHS } from './ui/config';
 import './style.css';
 
 type ScreenName = 'loading' | 'mainmenu';
@@ -40,6 +40,8 @@ const preloader = new Preloader();
 const embers = new EmberField(document.getElementById('ember-canvas') as HTMLCanvasElement);
 
 const music = new MusicPlayer('/assets/audio/bgm/menu.mp3', settings.musicVolume);
+const sfx = new SfxPlayer(settings);
+void sfx.load(SFX_PATHS);
 
 const tryPlayMusic = () => {
   if (currentScreen !== 'mainmenu') return;
@@ -82,6 +84,7 @@ function startGame(classId: ClassId): void {
   for (const el of Object.values(screens)) el.classList.add('hidden');
   gameCanvas.classList.remove('hidden');
   const game = new Game('game-canvas', classId);
+  game.sfx = sfx;
   game.onExitToMenu = () => {
     game.stop();
     gameCanvas.classList.add('hidden');

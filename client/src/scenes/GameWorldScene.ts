@@ -361,6 +361,7 @@ export class GameWorldScene extends BaseScene {
       return;
     }
     this.gold -= GACHA_COST;
+    this.game.sfx?.play('sfx_skill', 0.8);
     const roll = Math.random();
     if (roll < 0.5) {
       this.soulStones += 1;
@@ -419,6 +420,7 @@ export class GameWorldScene extends BaseScene {
       this.stats.level += 1;
       this.recomputeStats();
       player.hp = player.maxHp;
+      this.game.sfx?.play('sfx_skill', 0.7);
       this.float(`Level up! Lv ${this.stats.level}`, player.x, player.y - 200, '#fc0');
     }
   }
@@ -558,6 +560,8 @@ export class GameWorldScene extends BaseScene {
           entity.attackTimer = 0;
           const dmg = Math.max(1, entity.damage - this.stats.defense);
           player.hp = Math.max(0, player.hp - dmg);
+          this.game.sfx?.play(`${this.classId}_hurt`, 0.7);
+          if (entity.isBoss) this.game.sfx?.play('sfx_attack', 0.8);
           if (player.hp === 0) {
             player.dead = true;
             player.animation = 'get_hurt';
@@ -688,6 +692,7 @@ export class GameWorldScene extends BaseScene {
       target.animation = 'death';
       target.frame = 0;
       target.actionElapsed = 0;
+      this.game.sfx?.play('sfx_death', target.isBoss ? 1 : 0.6);
       this.gainXp(target.isBoss ? 50 : 10);
       // Every slain monster drops a chest; bosses drop a Soul Stone chest.
       this.chests.push({
@@ -744,6 +749,7 @@ export class GameWorldScene extends BaseScene {
     this.player.animation = 'attack';
     this.player.frame = 0;
     this.player.actionElapsed = 0;
+    this.game.sfx?.play(`${this.classId}_attack`, 0.8);
   }
 
   render(ctx: CanvasRenderingContext2D) {

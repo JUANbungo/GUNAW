@@ -2,6 +2,52 @@
 // Fade runs across the whole menu flow (main menu + class select) and
 // fades out when the game starts.
 
+// Load and play sound effects through Web Audio. Volume follows the
+// options setting and is read live so slider changes apply immediately.
+export class SfxPlayer {
+  private ctx: AudioContext | null = null;
+  private buffers = new Map<string, AudioBuffer>();
+
+  constructor(private settings: { sfxVolume: number }) {}
+
+  get loadedCount(): number {
+    return this.buffers.size;
+  }
+
+  async load(paths: Record<string, string>): Promise<void> {
+    const Ctor =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctor) return;
+    this.ctx = new Ctor();
+    await Promise.all(
+      Object.entries(paths).map(async ([key, path]) => {
+        try {
+          const res = await fetch(path);
+          const data = await res.arrayBuffer();
+          const buffer = await this.ctx!.decodeAudioData(data);
+          this.buffers.set(key, buffer);
+        } catch {
+          // Ignore missing or undecodable sounds.
+        }
+      })
+    );
+  }
+
+  play(key: string, volume = 1): void {
+    const buffer = this.buffers.get(key);
+    if (!this.ctx || !buffer) return;
+    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    const gain = this.ctx.createGain();
+    gain.gain.value = this.settings.sfxVolume * volume;
+    src.connect(gain);
+    gain.connect(this.ctx.destination);
+    src.start();
+  }
+}
+
 const FADE_DURATION_MS = 1200;
 const FADE_TICK_MS = 50;
 
