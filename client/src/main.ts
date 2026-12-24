@@ -9,6 +9,7 @@ import { ClassSelectUI } from './ui/classSelect';
 import { ModalManager } from './ui/modals';
 import { initMainMenu } from './ui/mainMenu';
 import { Preloader } from './ui/preloader';
+import { initSfx } from './ui/sfx';
 import { loadSettings } from './ui/settings';
 import { STAGE_WIDTH, UI_IMAGE_PATHS } from './ui/config';
 import './style.css';
@@ -35,6 +36,7 @@ const screens: Record<ScreenName, HTMLElement> = {
 let currentScreen: ScreenName = 'loading';
 
 const settings = loadSettings();
+initSfx(settings);
 const preloader = new Preloader();
 const embers = new EmberField(document.getElementById('ember-canvas') as HTMLCanvasElement);
 

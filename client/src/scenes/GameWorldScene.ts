@@ -6,6 +6,7 @@ import { BaseScene } from '../core/BaseScene';
 import type { Game } from '../core/Game';
 import type { ClassId, ZoneId } from '@gunaw/shared';
 import { MONSTERS, monsterAssetKey, type MonsterAnimation } from '../utils/monsters';
+import { playClassSfx, playGlobalSfx } from '../ui/sfx';
 
 interface GameEntity {
   id: string;
@@ -176,6 +177,7 @@ export class GameWorldScene extends BaseScene {
         return;
     }
     if (this.player.animation !== 'attack' && this.player.animation !== 'get_hurt') {
+      if (this.player.animation === 'idle') playGlobalSfx('walk');
       this.player.animation = 'walk';
     }
     // Keep the whole sprite on screen; feet cannot go below the ground line.
@@ -208,6 +210,7 @@ export class GameWorldScene extends BaseScene {
     this.player.animation = 'attack';
     this.player.frame = 0;
     this.actionElapsed = 0;
+    playClassSfx(this.classId, 'attack');
   }
 
   // Plays the get_hurt animation once; future damage handling can call this too.
@@ -216,6 +219,7 @@ export class GameWorldScene extends BaseScene {
     this.player.animation = 'get_hurt';
     this.player.frame = 0;
     this.actionElapsed = 0;
+    playClassSfx(this.classId, 'hurt');
   }
 
   render(ctx: CanvasRenderingContext2D) {
