@@ -27,5 +27,5 @@ export function monsterAssetKey(id: string, anim: MonsterAnimation): string {
 }
 
 export function monsterAssetPath(id: string, anim: MonsterAnimation): string {
-  return `/assets/sprites/monsters/${id}${suffix(anim)}.png`;
+  return `${import.meta.env.BASE_URL}assets/sprites/monsters/${id}${suffix(anim)}.png`;
 }

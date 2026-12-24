@@ -40,7 +40,7 @@ initSfx(settings);
 const preloader = new Preloader();
 const embers = new EmberField(document.getElementById('ember-canvas') as HTMLCanvasElement);
 
-const music = new MusicPlayer('/assets/audio/bgm/menu.mp3', settings.musicVolume);
+const music = new MusicPlayer(`${import.meta.env.BASE_URL}assets/audio/bgm/menu.mp3`, settings.musicVolume);
 
 const tryPlayMusic = () => {
   if (currentScreen !== 'mainmenu' && currentScreen !== 'classselect') return;

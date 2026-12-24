@@ -25,9 +25,9 @@ export function playSfx(src: string): void {
 }
 
 export function playGlobalSfx(name: SfxName): void {
-  playSfx(`/assets/audio/sfx/sfx_${name}.wav`);
+  playSfx(`${import.meta.env.BASE_URL}assets/audio/sfx/sfx_${name}.wav`);
 }
 
 export function playClassSfx(classId: ClassId, name: ClassSfxName): void {
-  playSfx(`/assets/audio/sfx/classes/${classId}_${name}.wav`);
+  playSfx(`${import.meta.env.BASE_URL}assets/audio/sfx/classes/${classId}_${name}.wav`);
 }

@@ -22,30 +22,30 @@ export const PEDESTAL_POSITIONS: Record<ClassId, { xPct: number; feetYPct: numbe
 export const CLASS_ORDER: ClassId[] = ['penitente', 'ruesi', 'dhanur', 'bayang'];
 
 export const BACKGROUNDS = {
-  loading: '/assets/ui/backgrounds_pixel/loading_bg_fallback.png',
-  menu: '/assets/ui/backgrounds_pixel/menu_bg_fallback.png',
-  classSelect: '/assets/ui/backgrounds_pixel/class_select_bg_fallback.png',
+  loading: `${import.meta.env.BASE_URL}assets/ui/backgrounds_pixel/loading_bg_fallback.png`,
+  menu: `${import.meta.env.BASE_URL}assets/ui/backgrounds_pixel/menu_bg_fallback.png`,
+  classSelect: `${import.meta.env.BASE_URL}assets/ui/backgrounds_pixel/class_select_bg_fallback.png`,
 } as const;
 
 export const HERO_STRIPS: Record<ClassId, string> = {
-  penitente: '/assets/sprites/classes/penitente.png',
-  ruesi: '/assets/sprites/classes/ruesi.png',
-  dhanur: '/assets/sprites/classes/dhanur.png',
-  bayang: '/assets/sprites/classes/bayang.png',
+  penitente: `${import.meta.env.BASE_URL}assets/sprites/classes/penitente.png`,
+  ruesi: `${import.meta.env.BASE_URL}assets/sprites/classes/ruesi.png`,
+  dhanur: `${import.meta.env.BASE_URL}assets/sprites/classes/dhanur.png`,
+  bayang: `${import.meta.env.BASE_URL}assets/sprites/classes/bayang.png`,
 };
 
 export const HERO_ATTACK_STRIPS: Record<ClassId, string> = {
-  penitente: '/assets/sprites/classes/penitente_attack.png',
-  ruesi: '/assets/sprites/classes/ruesi_attack.png',
-  dhanur: '/assets/sprites/classes/dhanur_attack.png',
-  bayang: '/assets/sprites/classes/bayang_attack.png',
+  penitente: `${import.meta.env.BASE_URL}assets/sprites/classes/penitente_attack.png`,
+  ruesi: `${import.meta.env.BASE_URL}assets/sprites/classes/ruesi_attack.png`,
+  dhanur: `${import.meta.env.BASE_URL}assets/sprites/classes/dhanur_attack.png`,
+  bayang: `${import.meta.env.BASE_URL}assets/sprites/classes/bayang_attack.png`,
 };
 
 export const HERO_PORTRAITS: Record<ClassId, string> = {
-  penitente: '/assets/ui/portraits/penitente.jpg',
-  ruesi: '/assets/ui/portraits/ruesi.jpg',
-  dhanur: '/assets/ui/portraits/dhanur.jpg',
-  bayang: '/assets/ui/portraits/bayang.jpg',
+  penitente: `${import.meta.env.BASE_URL}assets/ui/portraits/penitente.jpg`,
+  ruesi: `${import.meta.env.BASE_URL}assets/ui/portraits/ruesi.jpg`,
+  dhanur: `${import.meta.env.BASE_URL}assets/ui/portraits/dhanur.jpg`,
+  bayang: `${import.meta.env.BASE_URL}assets/ui/portraits/bayang.jpg`,
 };
 
 const BTN_STATES = ['normal', 'hover', 'pressed'] as const;
@@ -63,19 +63,19 @@ const BUTTON_BASE_PATHS = [
 
 export const UI_IMAGE_PATHS: string[] = [
   ...Object.values(BACKGROUNDS),
-  '/assets/ui/banners/title_banner.png',
-  '/assets/ui/banners/choose_class_banner.png',
-  '/assets/ui/panels/left_menu_panel.png',
-  '/assets/ui/panels/modal_frame.png',
-  '/assets/ui/panels/bottom_info_bar.png',
-  '/assets/ui/panels/nameplate_penitente.png',
-  '/assets/ui/panels/nameplate_ruesi.png',
-  '/assets/ui/panels/nameplate_dhanur.png',
-  '/assets/ui/panels/nameplate_bayang.png',
-  '/assets/ui/loading_bar/loading_bar_frame.png',
-  '/assets/ui/loading_bar/loading_bar_fill_amber.png',
+  `${import.meta.env.BASE_URL}assets/ui/banners/title_banner.png`,
+  `${import.meta.env.BASE_URL}assets/ui/banners/choose_class_banner.png`,
+  `${import.meta.env.BASE_URL}assets/ui/panels/left_menu_panel.png`,
+  `${import.meta.env.BASE_URL}assets/ui/panels/modal_frame.png`,
+  `${import.meta.env.BASE_URL}assets/ui/panels/bottom_info_bar.png`,
+  `${import.meta.env.BASE_URL}assets/ui/panels/nameplate_penitente.png`,
+  `${import.meta.env.BASE_URL}assets/ui/panels/nameplate_ruesi.png`,
+  `${import.meta.env.BASE_URL}assets/ui/panels/nameplate_dhanur.png`,
+  `${import.meta.env.BASE_URL}assets/ui/panels/nameplate_bayang.png`,
+  `${import.meta.env.BASE_URL}assets/ui/loading_bar/loading_bar_frame.png`,
+  `${import.meta.env.BASE_URL}assets/ui/loading_bar/loading_bar_fill_amber.png`,
   ...BUTTON_BASE_PATHS.flatMap((base) =>
-    BTN_STATES.map((state) => `/assets/ui/buttons/${base}_${state}.png`)
+    BTN_STATES.map((state) => `${import.meta.env.BASE_URL}assets/ui/buttons/${base}_${state}.png`)
   ),
   ...Object.values(HERO_STRIPS),
   ...Object.values(HERO_ATTACK_STRIPS),

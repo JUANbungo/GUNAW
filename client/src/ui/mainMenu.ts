@@ -13,7 +13,7 @@ export function initMainMenu(handlers: MainMenuHandlers): void {
   const wire = (imgId: string, base: string, onClick: () => void) => {
     const img = document.getElementById(imgId) as HTMLImageElement | null;
     if (!img) return;
-    initButton(img, `/assets/ui/buttons/${base}`);
+    initButton(img, `${import.meta.env.BASE_URL}assets/ui/buttons/${base}`);
     img.addEventListener('click', onClick);
   };
 

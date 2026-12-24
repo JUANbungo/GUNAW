@@ -60,7 +60,7 @@ export class ModalManager {
 
   private wireButton(imgId: string, base: string, onClick: () => void): void {
     const img = byId<HTMLImageElement>(imgId);
-    initButton(img, `/assets/ui/buttons/${base}`);
+    initButton(img, `${import.meta.env.BASE_URL}assets/ui/buttons/${base}`);
     img.addEventListener('click', onClick);
   }
 
