@@ -5,7 +5,7 @@
 import { BaseScene } from '../core/BaseScene';
 import type { Game } from '../core/Game';
 import type { ClassId, ZoneId } from '@gunaw/shared';
-import { MONSTERS, monsterAssetKey, type MonsterAnimation } from '../utils/monsters';
+import { MONSTER_SPAWNS, monsterAssetKey, type MonsterAnimation } from '../utils/monsters';
 
 interface GameEntity {
   id: string;
@@ -63,26 +63,24 @@ export class GameWorldScene extends BaseScene {
       },
     };
 
-    for (const def of MONSTERS) {
-      this.entities.set(def.id, {
-        id: def.id,
-        x: def.x,
-        y: GROUND_Y,
-        facing: 'left',
+    MONSTER_SPAWNS.forEach((spawn, index) => {
+      this.entities.set(`monster_${index}`, {
+        id: `monster_${index}`,
+        x: spawn.x,
+        y: spawn.y,
+        facing: spawn.dir === 1 ? 'right' : 'left',
         animation: 'walk',
-        frame: 0,
+        frame: index % FRAME_COUNT,
         sprites: {
-          idle: monsterAssetKey(def.id, 'idle'),
-          walk: monsterAssetKey(def.id, 'walk'),
-          attack: monsterAssetKey(def.id, 'attack'),
-          get_hurt: monsterAssetKey(def.id, 'get_hurt'),
-          death: monsterAssetKey(def.id, 'death'),
+          idle: monsterAssetKey(spawn.type, 'idle'),
+          walk: monsterAssetKey(spawn.type, 'walk'),
+          attack: monsterAssetKey(spawn.type, 'attack'),
+          get_hurt: monsterAssetKey(spawn.type, 'get_hurt'),
+          death: monsterAssetKey(spawn.type, 'death'),
         },
-        label: def.name,
-        labelAbove: true,
-        patrol: { minX: def.patrol.minX, maxX: def.patrol.maxX, dir: 1, speed: 25 },
+        patrol: { minX: spawn.patrol.minX, maxX: spawn.patrol.maxX, dir: spawn.dir, speed: spawn.speed },
       });
-    }
+    });
 
     // TODO: Connect to Colyseus server
     // this.connectToServer();
@@ -261,8 +259,9 @@ export class GameWorldScene extends BaseScene {
       { font: '14px monospace', color: this.connected ? '#0f0' : '#f80', align: 'right' }
     );
 
-    // Render other entities
-    for (const entity of this.entities.values()) {
+    // Render other entities, farther rows (smaller y) first for depth.
+    const sorted = [...this.entities.values()].sort((a, b) => a.y - b.y);
+    for (const entity of sorted) {
       this.renderCharacter(ctx, entity);
     }
 
@@ -309,13 +308,15 @@ export class GameWorldScene extends BaseScene {
     }
     ctx.restore();
 
-    // Name label
-    const label = entity.label ?? (entity.id === 'local' ? 'You' : entity.id);
-    const labelY = entity.labelAbove ? entity.y - destH - 10 : entity.y + 20;
-    this.drawText(label, entity.x, labelY, {
-      font: '12px monospace',
-      color: '#fff',
-      align: 'center',
-    });
+    // Name label (hordes stay label-free to avoid clutter).
+    const label = entity.label ?? (entity.id === 'local' ? 'You' : undefined);
+    if (label) {
+      const labelY = entity.labelAbove ? entity.y - destH - 10 : entity.y + 20;
+      this.drawText(label, entity.x, labelY, {
+        font: '12px monospace',
+        color: '#fff',
+        align: 'center',
+      });
+    }
   }
 }

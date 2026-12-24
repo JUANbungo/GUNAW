@@ -4,7 +4,7 @@
 import type { ClassId } from '@gunaw/shared';
 import { GameWorldScene } from '../scenes/GameWorldScene';
 import { ASSET_PATHS, CANVAS_HEIGHT, CANVAS_WIDTH } from '../utils/constants';
-import { MONSTERS, monsterAssetKey, monsterAssetPath, type MonsterAnimation } from '../utils/monsters';
+import { MONSTER_TYPES, monsterAssetKey, monsterAssetPath, type MonsterAnimation } from '../utils/monsters';
 import { AssetLoader } from './AssetLoader';
 import { BaseScene } from './BaseScene';
 
@@ -35,9 +35,9 @@ export class Game {
       { key: `class_${classId}_get_hurt`, path: strips.getHurt },
     ];
     const monsterAnims: MonsterAnimation[] = ['idle', 'walk', 'attack', 'get_hurt', 'death'];
-    for (const monster of MONSTERS) {
+    for (const type of MONSTER_TYPES) {
       for (const anim of monsterAnims) {
-        assets.push({ key: monsterAssetKey(monster.id, anim), path: monsterAssetPath(monster.id, anim) });
+        assets.push({ key: monsterAssetKey(type.id, anim), path: monsterAssetPath(type.id, anim) });
       }
     }
     void this.assetLoader.load(assets).then(() => this.switchTo('gameworld', { classId }));

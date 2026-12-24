@@ -1,22 +1,57 @@
-// Monster definitions for the game world. Sprites: 6-frame strips, 160x144 frames,
-// native facing LEFT (right-facing is a horizontal mirror at render time).
+// Monster definitions and horde spawns for the game world.
+// Sprites: 6-frame strips, 160x144 frames, native facing LEFT
+// (right-facing is a horizontal mirror at render time).
 
 export type MonsterAnimation = 'idle' | 'walk' | 'attack' | 'get_hurt' | 'death';
 
-export interface MonsterDef {
-  id: string;
-  name: string;
+export const MONSTER_TYPES = [
+  { id: 'ash_creeper', name: 'Ash Creeper' },
+  { id: 'venom_viper', name: 'Venom Viper' },
+  { id: 'drowned_bell_acolyte', name: 'Drowned Bell Acolyte' },
+  { id: 'ashen_halberdier', name: 'Ashen Halberdier' },
+  { id: 'cinder_gargoyle', name: 'Cinder Gargoyle' },
+] as const;
+
+export type MonsterId = (typeof MONSTER_TYPES)[number]['id'];
+
+export interface MonsterSpawn {
+  type: MonsterId;
   x: number;
+  y: number;
   patrol: { minX: number; maxX: number };
+  speed: number;
+  dir: 1 | -1;
 }
 
-export const MONSTERS: MonsterDef[] = [
-  { id: 'ash_creeper', name: 'Ash Creeper', x: 250, patrol: { minX: 180, maxX: 380 } },
-  { id: 'venom_viper', name: 'Venom Viper', x: 450, patrol: { minX: 380, maxX: 540 } },
-  { id: 'drowned_bell_acolyte', name: 'Drowned Bell Acolyte', x: 850, patrol: { minX: 760, maxX: 940 } },
-  { id: 'ashen_halberdier', name: 'Ashen Halberdier', x: 1040, patrol: { minX: 960, maxX: 1120 } },
-  { id: 'cinder_gargoyle', name: 'Cinder Gargoyle', x: 1120, patrol: { minX: 1040, maxX: 1180 } },
+// Hordes are laid out in 3 depth rows; positions are deterministic so the
+// map looks the same on every load.
+const HORDE_ROWS = [
+  { y: 500, count: 8, offsetX: 0 },
+  { y: 550, count: 8, offsetX: 45 },
+  { y: 600, count: 8, offsetX: 90 },
 ];
+
+const HORDE_SPACING = 130;
+const HORDE_START_X = 140;
+
+export const MONSTER_SPAWNS: MonsterSpawn[] = HORDE_ROWS.flatMap((row, rowIndex) =>
+  Array.from({ length: row.count }, (_, i) => {
+    const type = MONSTER_TYPES[(i + rowIndex * 2) % MONSTER_TYPES.length];
+    const x = HORDE_START_X + i * HORDE_SPACING + row.offsetX;
+    const radius = 35 + ((i * 7 + rowIndex * 13) % 30);
+    return {
+      type: type.id,
+      x,
+      y: row.y,
+      patrol: {
+        minX: Math.max(90, x - radius),
+        maxX: Math.min(1190, x + radius),
+      },
+      speed: 18 + ((i * 5 + rowIndex * 7) % 15),
+      dir: (i + rowIndex) % 2 === 0 ? 1 : -1,
+    };
+  })
+);
 
 function suffix(anim: MonsterAnimation): string {
   return anim === 'idle' ? '' : `_${anim}`;
