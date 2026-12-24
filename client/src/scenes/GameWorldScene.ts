@@ -37,6 +37,7 @@ const GROUND_Y = 600;
 const HORIZON_Y = 380;
 const PLAYER_MAX_HP = 100;
 const MONSTER_MAX_HP = 40;
+const CHARACTER_SCALE = 1.3;
 
 export class GameWorldScene extends BaseScene {
   private game: Game;
@@ -286,7 +287,7 @@ export class GameWorldScene extends BaseScene {
       this.player.animation = 'walk';
     }
     // Keep the whole sprite on screen; feet cannot go below the ground line.
-    this.player.y = Math.max(144, Math.min(GROUND_Y, this.player.y));
+    this.player.y = Math.max(190, Math.min(GROUND_Y, this.player.y));
   }
 
   handleKeyUp(key: string) {
@@ -421,7 +422,7 @@ export class GameWorldScene extends BaseScene {
     const frameHeight = img ? img.naturalHeight : 144;
     const frameX = entity.frame * frameWidth;
     // Pseudo-3D depth: farther entities (smaller y) render smaller.
-    const depthScale = 0.7 + 0.3 * Math.max(0, Math.min(1, (entity.y - 450) / 150));
+    const depthScale = (0.7 + 0.3 * Math.max(0, Math.min(1, (entity.y - 450) / 150))) * CHARACTER_SCALE;
     const destW = frameWidth * depthScale;
     const destH = frameHeight * depthScale;
 
