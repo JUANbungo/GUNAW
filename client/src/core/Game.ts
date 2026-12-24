@@ -30,13 +30,16 @@ export class Game {
     this.scenes.set('gameworld', new GameWorldScene(this.ctx, CANVAS_WIDTH, CANVAS_HEIGHT, this));
     this.setupInput();
 
-    const strips = ASSET_PATHS.sprites.classes[classId];
-    const assets: { key: string; path: string }[] = [
-      { key: `class_${classId}`, path: strips.idle },
-      { key: `class_${classId}_walk`, path: strips.walk },
-      { key: `class_${classId}_attack`, path: strips.attack },
-      { key: `class_${classId}_get_hurt`, path: strips.getHurt },
-    ];
+    // Load every class so the player can switch in-game.
+    const assets: { key: string; path: string }[] = [];
+    const classIds: ClassId[] = ['penitente', 'ruesi', 'dhanur', 'bayang'];
+    for (const cid of classIds) {
+      const strips = ASSET_PATHS.sprites.classes[cid];
+      assets.push({ key: `class_${cid}`, path: strips.idle });
+      assets.push({ key: `class_${cid}_walk`, path: strips.walk });
+      assets.push({ key: `class_${cid}_attack`, path: strips.attack });
+      assets.push({ key: `class_${cid}_get_hurt`, path: strips.getHurt });
+    }
     const monsterAnims: MonsterAnimation[] = ['idle', 'walk', 'attack', 'get_hurt', 'death'];
     for (const type of MONSTER_TYPES) {
       for (const anim of monsterAnims) {

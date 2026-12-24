@@ -1,9 +1,10 @@
-// Game world scene — solo idle auto-battler.
+// Game world scene — solo idle auto-battler with class switching.
 // One fully automatic character: auto-moves toward monsters, auto-attacks,
-// gains XP and levels up with stat growth. Chests drop gold/gear/soul stones,
-// every 10th stage is a boss gate, gacha summons with gold.
-// Hotkeys: C = character stats, I = inventory, G = gacha, M/Esc = main menu.
-// On leader death, wake up at the Inn and retry the current stage.
+// gains XP and levels up. Four classes with distinct strengths and
+// weaknesses; switch in-game via the character panel (C, keys 1-4).
+// Gear items drop with stats and rarity (Epic 1%, Rare 5%); equip them
+// from the inventory (I, keys 1-8). Hotkeys: C = character, I = inventory,
+// G = gacha, M/Esc = main menu. On death, wake up at the Inn.
 
 import { BaseScene } from '../core/BaseScene';
 import type { Game } from '../core/Game';
@@ -41,8 +42,12 @@ interface HeroStats {
 
 interface InventoryItem {
   name: string;
-  rarity: string;
+  rarity: 'Common' | 'Rare' | 'Epic';
+  slot: 'weapon' | 'armor';
   attack: number;
+  defense: number;
+  hp: number;
+  equipped: boolean;
 }
 
 interface Chest {
@@ -92,6 +97,25 @@ const RANGED_RANGE = 260;
 const MELEE_RANGE = 100;
 const MELEE_HIT_DELAY_MS = 250;
 
+// Class trade-offs: tanks hit hard and take hits; ranged classes are fragile
+// but attack from safety.
+interface ClassDef {
+  name: string;
+  maxHp: number;
+  damage: number;
+  defense: number;
+  cooldown: number;
+  range: number;
+}
+
+const CLASSES: Record<ClassId, ClassDef> = {
+  penitente: { name: 'Penitente', maxHp: 180, damage: 15, defense: 5, cooldown: 800, range: MELEE_RANGE },
+  bayang: { name: 'Bayang', maxHp: 130, damage: 18, defense: 3, cooldown: 600, range: MELEE_RANGE },
+  dhanur: { name: 'Dhanur', maxHp: 110, damage: 12, defense: 2, cooldown: 800, range: RANGED_RANGE },
+  ruesi: { name: 'Ruesi', maxHp: 100, damage: 16, defense: 1, cooldown: 900, range: RANGED_RANGE },
+};
+const CLASS_ORDER: ClassId[] = ['penitente', 'bayang', 'dhanur', 'ruesi'];
+
 const FRAME_COUNT = 6;
 const FRAME_DURATION_MS = 100;
 const ACTION_DURATION_MS = 720;
@@ -104,25 +128,26 @@ const GROUND_Y = 600;
 const CHARACTER_SCALE = 1.0;
 const GACHA_COST = 50;
 
-const HERO_MAX_HP = 150;
-const HERO_DAMAGE = 15;
-const HERO_COOLDOWN = 800;
-const HERO_DEFENSE = 2;
 const MONSTER_BASE_HP = 30;
 const MONSTER_HP_PER_STAGE = 5;
 const MONSTER_DAMAGE = 3;
 const MONSTER_COOLDOWN = 1800;
 const STAGE_HEAL = 25;
 
-const GEAR_NAMES = ['Rusty Blade', 'Iron Sword', 'Elven Bow', 'Dark Staff', 'Viper Fang', 'Gargoyle Wing'];
-const RARITIES = ['Common', 'Rare', 'Epic'];
+const WEAPON_NAMES = ['Rusty Blade', 'Iron Sword', 'Elven Bow', 'Dark Staff', 'Viper Fang'];
+const ARMOR_NAMES = ['Leather Vest', 'Chain Mail', 'Shadow Cloak', 'Knight Plate'];
+const RARITY_PREFIX: Record<InventoryItem['rarity'], string> = {
+  Common: '',
+  Rare: 'Sharpened ',
+  Epic: 'Legendary ',
+};
 
 export class GameWorldScene extends BaseScene {
   private game: Game;
   private classId: ClassId = 'penitente';
   private zoneId: ZoneId = 'hub_lantern';
   private player: GameEntity | null = null;
-  private stats: HeroStats = { level: 1, xp: 0, defense: HERO_DEFENSE };
+  private stats: HeroStats = { level: 1, xp: 0, defense: 0 };
   private inventory: InventoryItem[] = [];
   private entities: Map<string, GameEntity> = new Map(); // monsters
   private chests: Chest[] = [];
@@ -165,7 +190,7 @@ export class GameWorldScene extends BaseScene {
     this.projectiles = [];
     this.pendingHits = [];
     this.inventory = [];
-    this.stats = { level: 1, xp: 0, defense: HERO_DEFENSE };
+    this.stats = { level: 1, xp: 0, defense: 0 };
 
     this.player = {
       id: 'local',
@@ -174,26 +199,59 @@ export class GameWorldScene extends BaseScene {
       facing: 'left',
       animation: 'idle',
       frame: 0,
-      sprites: {
-        idle: `class_${this.classId}`,
-        walk: `class_${this.classId}_walk`,
-        attack: `class_${this.classId}_attack`,
-        get_hurt: `class_${this.classId}_get_hurt`,
-      },
-      hp: HERO_MAX_HP,
-      maxHp: HERO_MAX_HP,
-      damage: HERO_DAMAGE,
-      attackRange: CLASS_PROJECTILES[this.classId] ? RANGED_RANGE : MELEE_RANGE,
-      attackCooldown: HERO_COOLDOWN,
+      sprites: this.classSprites(this.classId),
+      hp: 1,
+      maxHp: 1,
+      damage: 1,
+      attackRange: MELEE_RANGE,
+      attackCooldown: 800,
       attackTimer: 0,
       actionElapsed: 0,
       dead: false,
     };
+    this.recomputeStats();
+    this.player.hp = this.player.maxHp;
 
     this.spawnStage(this.stage);
 
     // TODO: Connect to Colyseus server
     // this.connectToServer();
+  }
+
+  private classSprites(classId: ClassId): GameEntity['sprites'] {
+    return {
+      idle: `class_${classId}`,
+      walk: `class_${classId}_walk`,
+      attack: `class_${classId}_attack`,
+      get_hurt: `class_${classId}_get_hurt`,
+    };
+  }
+
+  /** Recompute derived stats from class, level and equipped gear. */
+  private recomputeStats(): void {
+    const player = this.player;
+    if (!player) return;
+    const cls = CLASSES[this.classId];
+    const level = this.stats.level;
+    const weapon = this.inventory.find((i) => i.equipped && i.slot === 'weapon');
+    const armor = this.inventory.find((i) => i.equipped && i.slot === 'armor');
+    player.maxHp = cls.maxHp + (level - 1) * 10 + (armor?.hp ?? 0);
+    player.damage = cls.damage + (level - 1) * 2 + (weapon?.attack ?? 0);
+    this.stats.defense = cls.defense + (level - 1) + (armor?.defense ?? 0);
+    player.attackRange = cls.range;
+    player.attackCooldown = cls.cooldown;
+    player.hp = Math.min(player.hp, player.maxHp);
+  }
+
+  private switchClass(classId: ClassId): void {
+    const player = this.player;
+    if (!player || classId === this.classId) return;
+    const hpRatio = player.maxHp > 0 ? player.hp / player.maxHp : 1;
+    this.classId = classId;
+    player.sprites = this.classSprites(classId);
+    this.recomputeStats();
+    player.hp = Math.max(1, Math.round(player.maxHp * hpRatio));
+    this.float(`Switched to ${CLASSES[classId].name}!`, player.x, player.y - 190, '#0ff');
   }
 
   private spawnStage(stage: number): void {
@@ -317,14 +375,39 @@ export class GameWorldScene extends BaseScene {
     }
   }
 
+  /** Roll a gear item: Epic 1%, Rare 5%, Common 94%. */
+  private rollGear(): InventoryItem {
+    const roll = Math.random();
+    const rarity: InventoryItem['rarity'] = roll < 0.01 ? 'Epic' : roll < 0.06 ? 'Rare' : 'Common';
+    const slot: InventoryItem['slot'] = Math.random() < 0.5 ? 'weapon' : 'armor';
+    const mult = rarity === 'Epic' ? 3 : rarity === 'Rare' ? 2 : 1;
+    const stat = mult * (1 + Math.floor(Math.random() * 2));
+    const names = slot === 'weapon' ? WEAPON_NAMES : ARMOR_NAMES;
+    const base = names[Math.floor(Math.random() * names.length)];
+    return {
+      name: RARITY_PREFIX[rarity] + base,
+      rarity,
+      slot,
+      attack: slot === 'weapon' ? stat : 0,
+      defense: slot === 'armor' ? stat : 0,
+      hp: slot === 'armor' ? mult * 5 : 0,
+      equipped: false,
+    };
+  }
+
   private addGear(): void {
-    const player = this.player;
-    const name = GEAR_NAMES[Math.floor(Math.random() * GEAR_NAMES.length)];
-    const rarity = RARITIES[Math.floor(Math.random() * RARITIES.length)];
-    const attack = 1 + Math.floor(Math.random() * 3);
-    this.inventory.push({ name, rarity, attack });
-    if (player) player.damage += attack;
-    if (player) this.float(`${name} (+${attack} ATK)`, player.x, player.y - 190, '#0ff');
+    this.inventory.push(this.rollGear());
+  }
+
+  private toggleEquip(item: InventoryItem): void {
+    if (item.equipped) {
+      item.equipped = false;
+    } else {
+      const other = this.inventory.find((i) => i.equipped && i.slot === item.slot);
+      if (other) other.equipped = false;
+      item.equipped = true;
+    }
+    this.recomputeStats();
   }
 
   private gainXp(amount: number): void {
@@ -334,9 +417,7 @@ export class GameWorldScene extends BaseScene {
     while (this.stats.xp >= this.xpToNext(this.stats.level)) {
       this.stats.xp -= this.xpToNext(this.stats.level);
       this.stats.level += 1;
-      this.stats.defense += 1;
-      player.maxHp += 10;
-      player.damage += 2;
+      this.recomputeStats();
       player.hp = player.maxHp;
       this.float(`Level up! Lv ${this.stats.level}`, player.x, player.y - 200, '#fc0');
     }
@@ -420,16 +501,17 @@ export class GameWorldScene extends BaseScene {
       } else if (player.animation === 'walk') {
         player.animation = 'idle';
       }
-      player.attackTimer += deltaTime;
-      if (
-        player.attackTimer >= player.attackCooldown &&
-        player.animation !== 'attack' &&
-        player.animation !== 'get_hurt'
-      ) {
-        this.startAttack();
-        player.attackTimer = 0;
-        const proj = CLASS_PROJECTILES[this.classId];
-        if (proj) {
+      if (dist <= player.attackRange) {
+        player.attackTimer += deltaTime;
+        if (
+          player.attackTimer >= player.attackCooldown &&
+          player.animation !== 'attack' &&
+          player.animation !== 'get_hurt'
+        ) {
+          this.startAttack();
+          player.attackTimer = 0;
+          const proj = CLASS_PROJECTILES[this.classId];
+          if (proj) {
           // Ranged: fire a projectile that homes in on the target.
           this.projectiles.push({
             x: player.x,
@@ -449,6 +531,7 @@ export class GameWorldScene extends BaseScene {
           // Melee: the hit lands mid-swing.
           this.pendingHits.push({ timer: MELEE_HIT_DELAY_MS, target, damage: player.damage });
         }
+      }
       }
     } else if (player.animation === 'walk') {
       player.animation = 'idle';
@@ -584,8 +667,9 @@ export class GameWorldScene extends BaseScene {
   }
 
   private nearestMonster(member: GameEntity): GameEntity | null {
+    // Aggro: nearest living monster overall, regardless of attack range.
     let nearest: GameEntity | null = null;
-    let nearestDist = member.attackRange;
+    let nearestDist = Infinity;
     for (const entity of this.entities.values()) {
       if (entity.dead) continue;
       const dist = Math.hypot(member.x - entity.x, member.y - entity.y);
@@ -619,6 +703,10 @@ export class GameWorldScene extends BaseScene {
 
   handleKeyDown(key: string) {
     if (!this.player || this.inInn) return;
+    if (key === 'm' || key === 'M' || key === 'Escape') {
+      this.game.onExitToMenu?.();
+      return;
+    }
     if (key === 'c' || key === 'C') {
       this.showCharacter = !this.showCharacter;
       this.showInventory = false;
@@ -629,12 +717,21 @@ export class GameWorldScene extends BaseScene {
       this.showCharacter = false;
       return;
     }
-    if (key === 'm' || key === 'M' || key === 'Escape') {
-      this.game.onExitToMenu?.();
-      return;
-    }
     if (key === 'g' || key === 'G') {
       this.doGacha();
+      return;
+    }
+    // Number keys are contextual: class switch in the character panel,
+    // equip/unequip in the inventory panel.
+    const num = Number(key);
+    if (Number.isInteger(num) && num >= 1 && num <= 8) {
+      if (this.showCharacter) {
+        const classId = CLASS_ORDER[num - 1];
+        if (classId) this.switchClass(classId);
+      } else if (this.showInventory) {
+        const item = this.inventory[num - 1];
+        if (item) this.toggleEquip(item);
+      }
     }
   }
 
@@ -672,7 +769,7 @@ export class GameWorldScene extends BaseScene {
       align: 'center',
     });
     this.drawText(
-      `Lv ${this.stats.level} | Gold: ${this.gold} | Stones: ${this.soulStones} | Items: ${this.inventory.length}`,
+      `Lv ${this.stats.level} ${CLASSES[this.classId].name} | Gold: ${this.gold} | Stones: ${this.soulStones} | Items: ${this.inventory.length}`,
       this.width / 2,
       68,
       { font: '16px monospace', color: '#fff', align: 'center' }
@@ -766,8 +863,9 @@ export class GameWorldScene extends BaseScene {
   }
 
   private renderCharacterPanel(ctx: CanvasRenderingContext2D): void {
-    const w = 360;
-    const h = 250;
+    const player = this.player;
+    const w = 460;
+    const h = 320;
     const x = this.width / 2 - w / 2;
     const y = this.height / 2 - h / 2;
     ctx.fillStyle = 'rgba(10, 8, 16, 0.92)';
@@ -775,29 +873,30 @@ export class GameWorldScene extends BaseScene {
     ctx.strokeStyle = '#c0a060';
     ctx.lineWidth = 2;
     ctx.strokeRect(x, y, w, h);
-    const player = this.player;
     const lines = [
       'CHARACTER',
-      `Level: ${this.stats.level}`,
-      `HP: ${player?.hp ?? 0} / ${player?.maxHp ?? 0}`,
-      `Attack: ${player?.damage ?? 0}`,
-      `Defense: ${this.stats.defense}`,
+      `Class: ${CLASSES[this.classId].name}`,
+      `Level: ${this.stats.level}   HP: ${player?.hp ?? 0} / ${player?.maxHp ?? 0}`,
+      `Attack: ${player?.damage ?? 0}   Defense: ${this.stats.defense}`,
       `XP: ${this.stats.xp} / ${this.xpToNext(this.stats.level)}`,
       `Gold: ${this.gold}   Stones: ${this.soulStones}`,
       '',
-      'C to close',
+      'Switch class:',
+      ...CLASS_ORDER.map((id, i) => `${i + 1}. ${CLASSES[id].name}${id === this.classId ? ' (equipped)' : ''}`),
+      '',
+      '1-4 to switch · C to close',
     ];
     lines.forEach((line, i) => {
-      this.drawText(line, x + 24, y + 36 + i * 24, {
-        font: i === 0 ? 'bold 20px "Times New Roman", serif' : '16px monospace',
+      this.drawText(line, x + 24, y + 34 + i * 22, {
+        font: i === 0 ? 'bold 20px "Times New Roman", serif' : '15px monospace',
         color: i === 0 ? '#c0a060' : '#fff',
       });
     });
   }
 
   private renderInventoryPanel(ctx: CanvasRenderingContext2D): void {
-    const w = 420;
-    const h = 300;
+    const w = 460;
+    const h = 320;
     const x = this.width / 2 - w / 2;
     const y = this.height / 2 - h / 2;
     ctx.fillStyle = 'rgba(10, 8, 16, 0.92)';
@@ -805,20 +904,25 @@ export class GameWorldScene extends BaseScene {
     ctx.strokeStyle = '#c0a060';
     ctx.lineWidth = 2;
     ctx.strokeRect(x, y, w, h);
-    this.drawText('INVENTORY', x + 24, y + 36, {
+    this.drawText('INVENTORY', x + 24, y + 34, {
       font: 'bold 20px "Times New Roman", serif',
       color: '#c0a060',
     });
     if (this.inventory.length === 0) {
-      this.drawText('Empty. Kill monsters to find gear!', x + 24, y + 76, { font: '16px monospace', color: '#fff' });
+      this.drawText('Empty. Kill monsters to find gear!', x + 24, y + 74, { font: '16px monospace', color: '#fff' });
     }
-    this.inventory.slice(-8).forEach((item, i) => {
-      this.drawText(`${item.name} [${item.rarity}] +${item.attack} ATK`, x + 24, y + 76 + i * 26, {
-        font: '16px monospace',
-        color: item.rarity === 'Epic' ? '#0ff' : item.rarity === 'Rare' ? '#0f0' : '#fff',
+    this.inventory.slice(0, 8).forEach((item, i) => {
+      const stats =
+        item.slot === 'weapon'
+          ? `+${item.attack} ATK`
+          : `+${item.defense} DEF +${item.hp} HP`;
+      const color = item.rarity === 'Epic' ? '#0ff' : item.rarity === 'Rare' ? '#0f0' : '#fff';
+      this.drawText(`${i + 1}. ${item.name} [${item.rarity}] ${stats}${item.equipped ? ' [E]' : ''}`, x + 24, y + 74 + i * 26, {
+        font: '15px monospace',
+        color,
       });
     });
-    this.drawText('I to close', x + 24, y + h - 24, { font: '14px monospace', color: '#888' });
+    this.drawText('1-8 equip/unequip · I to close', x + 24, y + h - 24, { font: '14px monospace', color: '#888' });
   }
 
   private renderInn(ctx: CanvasRenderingContext2D): void {

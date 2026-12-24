@@ -14,8 +14,8 @@ import './style.css';
 
 type ScreenName = 'loading' | 'mainmenu';
 
-// Default party leader; companions are Knight (penitente) and Priest (ruesi).
-const DEFAULT_CLASS: ClassId = 'dhanur';
+// Default party leader; switch in-game via the character panel (C, keys 1-4).
+const DEFAULT_CLASS: ClassId = 'penitente';
 
 const stage = document.getElementById('stage')!;
 const gameCanvas = document.getElementById('game-canvas') as HTMLCanvasElement;
