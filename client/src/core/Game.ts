@@ -16,6 +16,9 @@ export class Game {
   private scenes: Map<SceneName, BaseScene> = new Map();
   private currentScene: BaseScene | null = null;
   assetLoader: AssetLoader;
+  /** Called when the player chooses to return to the main menu. */
+  onExitToMenu: (() => void) | null = null;
+  private stopped = false;
   private lastTime = 0;
 
   constructor(canvasId: string, classId: ClassId) {
@@ -40,6 +43,7 @@ export class Game {
         assets.push({ key: monsterAssetKey(type.id, anim), path: monsterAssetPath(type.id, anim) });
       }
     }
+    assets.push({ key: 'map_bg', path: '/assets/map/dungeon_bg.png' });
     void this.assetLoader.load(assets).then(() => this.switchTo('gameworld', { classId }));
 
     this.loop(0);
@@ -66,7 +70,12 @@ export class Game {
     });
   }
 
+  stop(): void {
+    this.stopped = true;
+  }
+
   private loop = (time: number) => {
+    if (this.stopped) return;
     const deltaTime = time - this.lastTime;
     this.lastTime = time;
 

@@ -1,7 +1,9 @@
-// Game world scene — Task Bar Hero style idle ARPG.
-// A party of 3 pixel heroes auto-fights dungeon stages; monsters drop chests
-// with gold/gear/soul stones; every 10th stage is a boss gate costing a
-// Soul Stone; gacha summons with gold. On leader death, wake up at the Inn.
+// Game world scene — solo idle auto-battler.
+// One fully automatic character: auto-moves toward monsters, auto-attacks,
+// gains XP and levels up with stat growth. Chests drop gold/gear/soul stones,
+// every 10th stage is a boss gate, gacha summons with gold.
+// Hotkeys: C = character stats, I = inventory, G = gacha, M/Esc = main menu.
+// On leader death, wake up at the Inn and retry the current stage.
 
 import { BaseScene } from '../core/BaseScene';
 import type { Game } from '../core/Game';
@@ -28,9 +30,19 @@ interface GameEntity {
   attackTimer: number;
   actionElapsed: number;
   dead: boolean;
-  role?: 'leader' | 'knight' | 'priest';
   isBoss?: boolean;
-  healTimer?: number;
+}
+
+interface HeroStats {
+  level: number;
+  xp: number;
+  defense: number;
+}
+
+interface InventoryItem {
+  name: string;
+  rarity: string;
+  attack: number;
 }
 
 interface Chest {
@@ -59,30 +71,29 @@ const STAGE_BREAK_MS = 2000;
 const CHEST_COLLECT_MS = 800;
 const FLOAT_DURATION_MS = 1200;
 const GROUND_Y = 600;
-const HORIZON_Y = 380;
-const CHARACTER_SCALE = 1.3;
+const CHARACTER_SCALE = 1.0;
 const GACHA_COST = 50;
 
-// Easy-going idle balance.
-const LEADER_MAX_HP = 150;
-const LEADER_DAMAGE = 15;
-const LEADER_COOLDOWN = 800;
-const KNIGHT_MAX_HP = 300;
-const KNIGHT_DAMAGE = 8;
-const PRIEST_MAX_HP = 120;
-const PRIEST_DAMAGE = 5;
+const HERO_MAX_HP = 150;
+const HERO_DAMAGE = 15;
+const HERO_COOLDOWN = 800;
+const HERO_DEFENSE = 2;
 const MONSTER_BASE_HP = 30;
 const MONSTER_HP_PER_STAGE = 5;
 const MONSTER_DAMAGE = 3;
 const MONSTER_COOLDOWN = 1800;
 const STAGE_HEAL = 25;
 
+const GEAR_NAMES = ['Rusty Blade', 'Iron Sword', 'Elven Bow', 'Dark Staff', 'Viper Fang', 'Gargoyle Wing'];
+const RARITIES = ['Common', 'Rare', 'Epic'];
+
 export class GameWorldScene extends BaseScene {
   private game: Game;
   private classId: ClassId = 'penitente';
   private zoneId: ZoneId = 'hub_lantern';
-  private player: GameEntity | null = null; // party leader
-  private companions: GameEntity[] = [];
+  private player: GameEntity | null = null;
+  private stats: HeroStats = { level: 1, xp: 0, defense: HERO_DEFENSE };
+  private inventory: InventoryItem[] = [];
   private entities: Map<string, GameEntity> = new Map(); // monsters
   private chests: Chest[] = [];
   private floats: FloatText[] = [];
@@ -91,11 +102,12 @@ export class GameWorldScene extends BaseScene {
   private stage = 1;
   private gold = 0;
   private soulStones = 1;
-  private gearCount = 0;
   private stageBreak = false;
   private breakTimer = 0;
   private inInn = false;
   private innTimer = 0;
+  private showCharacter = false;
+  private showInventory = false;
 
   constructor(ctx: CanvasRenderingContext2D, w: number, h: number, game: Game) {
     super(ctx, w, h);
@@ -110,19 +122,39 @@ export class GameWorldScene extends BaseScene {
     this.stage = 1;
     this.gold = 0;
     this.soulStones = 1;
-    this.gearCount = 0;
     this.stageBreak = false;
     this.breakTimer = 0;
     this.inInn = false;
     this.innTimer = 0;
+    this.showCharacter = false;
+    this.showInventory = false;
     this.chests = [];
     this.floats = [];
+    this.inventory = [];
+    this.stats = { level: 1, xp: 0, defense: HERO_DEFENSE };
 
-    this.player = this.makeHero('leader', this.classId, 640, GROUND_Y, LEADER_MAX_HP, LEADER_DAMAGE, LEADER_COOLDOWN);
-    this.companions = [
-      this.makeHero('knight', 'penitente', 570, GROUND_Y, KNIGHT_MAX_HP, KNIGHT_DAMAGE, 1000),
-      this.makeHero('priest', 'ruesi', 710, GROUND_Y, PRIEST_MAX_HP, PRIEST_DAMAGE, 1200),
-    ];
+    this.player = {
+      id: 'local',
+      x: 640,
+      y: GROUND_Y,
+      facing: 'left',
+      animation: 'idle',
+      frame: 0,
+      sprites: {
+        idle: `class_${this.classId}`,
+        walk: `class_${this.classId}_walk`,
+        attack: `class_${this.classId}_attack`,
+        get_hurt: `class_${this.classId}_get_hurt`,
+      },
+      hp: HERO_MAX_HP,
+      maxHp: HERO_MAX_HP,
+      damage: HERO_DAMAGE,
+      attackRange: 260,
+      attackCooldown: HERO_COOLDOWN,
+      attackTimer: 0,
+      actionElapsed: 0,
+      dead: false,
+    };
 
     this.spawnStage(this.stage);
 
@@ -130,50 +162,10 @@ export class GameWorldScene extends BaseScene {
     // this.connectToServer();
   }
 
-  private makeHero(
-    role: 'leader' | 'knight' | 'priest',
-    classId: ClassId,
-    x: number,
-    y: number,
-    hp: number,
-    damage: number,
-    cooldown: number
-  ): GameEntity {
-    return {
-      id: role,
-      x,
-      y,
-      facing: 'left',
-      animation: 'idle',
-      frame: 0,
-      sprites: {
-        idle: `class_${classId}`,
-        walk: `class_${classId}_walk`,
-        attack: `class_${classId}_attack`,
-        get_hurt: `class_${classId}_get_hurt`,
-      },
-      hp,
-      maxHp: hp,
-      damage,
-      attackRange: role === 'leader' ? 260 : 200,
-      attackCooldown: cooldown,
-      attackTimer: 0,
-      actionElapsed: 0,
-      dead: false,
-      role,
-      healTimer: 0,
-    };
-  }
-
   private spawnStage(stage: number): void {
     this.entities.clear();
     this.chests = [];
     this.stageBreak = false;
-    for (const c of this.companions) {
-      c.dead = false;
-      c.hp = c.maxHp;
-      c.animation = 'idle';
-    }
 
     if (stage % 10 === 0) {
       // Boss stage: one powerful boss plus minions.
@@ -257,19 +249,12 @@ export class GameWorldScene extends BaseScene {
     // TODO: Leave room
   }
 
-  private partyMembers(): GameEntity[] {
-    const members: GameEntity[] = [];
-    if (this.player) members.push(this.player);
-    for (const c of this.companions) members.push(c);
-    return members;
+  private xpToNext(level: number): number {
+    return 50 + (level - 1) * 25;
   }
 
   private float(text: string, x: number, y: number, color = '#fff'): void {
     this.floats.push({ text, x, y, timer: 0, color });
-  }
-
-  private buffParty(amount: number): void {
-    for (const m of this.partyMembers()) m.damage += amount;
   }
 
   private doGacha(): void {
@@ -289,9 +274,33 @@ export class GameWorldScene extends BaseScene {
       this.gold += g;
       this.float(`+${g} gold`, player.x, player.y - 190, '#fc0');
     } else {
-      this.gearCount += 1;
-      this.buffParty(1);
-      this.float('Rare Gear! +1 DMG', player.x, player.y - 190, '#0ff');
+      this.addGear();
+      this.float('Rare Gear!', player.x, player.y - 190, '#0ff');
+    }
+  }
+
+  private addGear(): void {
+    const player = this.player;
+    const name = GEAR_NAMES[Math.floor(Math.random() * GEAR_NAMES.length)];
+    const rarity = RARITIES[Math.floor(Math.random() * RARITIES.length)];
+    const attack = 1 + Math.floor(Math.random() * 3);
+    this.inventory.push({ name, rarity, attack });
+    if (player) player.damage += attack;
+    if (player) this.float(`${name} (+${attack} ATK)`, player.x, player.y - 190, '#0ff');
+  }
+
+  private gainXp(amount: number): void {
+    const player = this.player;
+    if (!player) return;
+    this.stats.xp += amount;
+    while (this.stats.xp >= this.xpToNext(this.stats.level)) {
+      this.stats.xp -= this.xpToNext(this.stats.level);
+      this.stats.level += 1;
+      this.stats.defense += 1;
+      player.maxHp += 10;
+      player.damage += 2;
+      player.hp = player.maxHp;
+      this.float(`Level up! Lv ${this.stats.level}`, player.x, player.y - 200, '#fc0');
     }
   }
 
@@ -299,28 +308,28 @@ export class GameWorldScene extends BaseScene {
     const player = this.player;
     if (!player) return;
 
-    // Update floating texts.
     for (const f of this.floats) f.timer += deltaTime;
     this.floats = this.floats.filter((f) => f.timer < FLOAT_DURATION_MS);
 
-    // At the Inn: rest, revive the party, then retry the current stage.
+    // At the Inn: rest, then retry the current stage at full HP.
     if (this.inInn) {
       this.innTimer += deltaTime;
       if (this.innTimer >= INN_DURATION_MS) {
         this.inInn = false;
-        for (const m of this.partyMembers()) {
-          m.dead = false;
-          m.hp = m.maxHp;
-          m.animation = 'idle';
-          m.frame = 0;
-        }
         player.x = 640;
         player.y = GROUND_Y;
+        player.hp = player.maxHp;
+        player.dead = false;
+        player.animation = 'idle';
+        player.frame = 0;
         player.attackTimer = 0;
         this.spawnStage(this.stage);
       }
       return;
     }
+
+    // Overlays pause the action.
+    if (this.showCharacter || this.showInventory) return;
 
     // Death sequence: collapse for a moment, then wake up at the Inn.
     if (player.dead) {
@@ -350,74 +359,44 @@ export class GameWorldScene extends BaseScene {
     } else if (this.entities.size === 0) {
       this.stageBreak = true;
       this.breakTimer = 0;
-      for (const m of this.partyMembers()) {
-        if (!m.dead) m.hp = Math.min(m.maxHp, m.hp + STAGE_HEAL);
-      }
+      player.hp = Math.min(player.maxHp, player.hp + STAGE_HEAL);
     }
 
     this.updateAction(player, deltaTime);
 
-    // Idle game: the leader automatically attacks the nearest monster in range.
-    player.attackTimer += deltaTime;
-    if (
-      player.attackTimer >= player.attackCooldown &&
-      player.animation !== 'attack' &&
-      player.animation !== 'get_hurt'
-    ) {
-      const target = this.nearestMonster(player);
-      if (target) {
-        player.facing = target.x < player.x ? 'left' : 'right';
+    // Fully automatic: move toward the nearest monster and auto-attack.
+    const target = this.nearestMonster(player);
+    if (target) {
+      const dx = target.x - player.x;
+      const dy = target.y - player.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      player.facing = dx < 0 ? 'left' : 'right';
+      const stopDist = player.attackRange * 0.7;
+      if (dist > stopDist) {
+        const step = (70 * deltaTime) / 1000;
+        player.x += (dx / dist) * step;
+        player.y += (dy / dist) * step;
+        player.x = Math.max(90, Math.min(1190, player.x));
+        player.y = Math.max(190, Math.min(GROUND_Y, player.y));
+        if (player.animation !== 'attack' && player.animation !== 'get_hurt') player.animation = 'walk';
+      } else if (player.animation === 'walk') {
+        player.animation = 'idle';
+      }
+      player.attackTimer += deltaTime;
+      if (
+        player.attackTimer >= player.attackCooldown &&
+        player.animation !== 'attack' &&
+        player.animation !== 'get_hurt'
+      ) {
         this.startAttack();
         player.attackTimer = 0;
         this.damageMonster(target, player.damage);
       }
+    } else if (player.animation === 'walk') {
+      player.animation = 'idle';
     }
 
-    // Companions: follow formation, auto-attack; the Priest heals instead.
-    for (const c of this.companions) {
-      if (c.dead) continue;
-      this.updateAction(c, deltaTime);
-      const offsetX = c.role === 'knight' ? -70 : 70;
-      const dx = player.x + offsetX - c.x;
-      if (Math.abs(dx) > 10) {
-        c.x += Math.sign(dx) * Math.min(Math.abs(dx), (120 * deltaTime) / 1000);
-        c.facing = dx < 0 ? 'left' : 'right';
-        if (c.animation !== 'attack' && c.animation !== 'get_hurt') c.animation = 'walk';
-      } else if (c.animation === 'walk') {
-        c.animation = 'idle';
-      }
-
-      if (c.role === 'priest') {
-        c.healTimer = (c.healTimer ?? 0) + deltaTime;
-        if (c.healTimer >= 3000) {
-          c.healTimer = 0;
-          const wounded = this.partyMembers()
-            .filter((m) => !m.dead && m.hp < m.maxHp)
-            .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
-          if (wounded) {
-            wounded.hp = Math.min(wounded.maxHp, wounded.hp + 12);
-            this.float('+12 HP', wounded.x, wounded.y - 170, '#0f0');
-          }
-        }
-        continue;
-      }
-
-      c.attackTimer += deltaTime;
-      if (c.attackTimer >= c.attackCooldown && c.animation !== 'attack' && c.animation !== 'get_hurt') {
-        const target = this.nearestMonster(c);
-        if (target) {
-          c.facing = target.x < c.x ? 'left' : 'right';
-          c.animation = 'attack';
-          c.frame = 0;
-          c.actionElapsed = 0;
-          c.attackTimer = 0;
-          this.damageMonster(target, c.damage);
-        }
-      }
-    }
-
-    // Monsters: fight the nearest party member, otherwise patrol.
-    const members = this.partyMembers().filter((m) => !m.dead);
+    // Monsters fight the hero, otherwise patrol.
     for (const entity of this.entities.values()) {
       if (entity.dead) {
         entity.actionElapsed += deltaTime;
@@ -425,35 +404,28 @@ export class GameWorldScene extends BaseScene {
       }
       this.updateAction(entity, deltaTime);
 
-      let target: GameEntity | null = null;
-      let nearestDist = Infinity;
-      for (const m of members) {
-        const d = Math.hypot(entity.x - m.x, entity.y - m.y);
-        if (d < nearestDist) {
-          nearestDist = d;
-          target = m;
-        }
-      }
-
-      if (target && nearestDist <= entity.attackRange) {
-        entity.facing = target.x < entity.x ? 'left' : 'right';
+      const dx = player.x - entity.x;
+      const dy = player.y - entity.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= entity.attackRange) {
+        entity.facing = dx < 0 ? 'left' : 'right';
         entity.attackTimer += deltaTime;
         if (entity.attackTimer >= entity.attackCooldown && entity.animation !== 'attack') {
           entity.animation = 'attack';
           entity.frame = 0;
           entity.actionElapsed = 0;
           entity.attackTimer = 0;
-          target.hp = Math.max(0, target.hp - entity.damage);
-          if (target.hp === 0) {
-            target.dead = true;
-            target.animation = 'get_hurt';
-            target.frame = 0;
-            target.actionElapsed = 0;
-            if (target.role !== 'leader') this.float(`${target.role} is down!`, target.x, target.y - 170, '#f33');
-          } else if (target.animation !== 'attack') {
-            target.animation = 'get_hurt';
-            target.frame = 0;
-            target.actionElapsed = 0;
+          const dmg = Math.max(1, entity.damage - this.stats.defense);
+          player.hp = Math.max(0, player.hp - dmg);
+          if (player.hp === 0) {
+            player.dead = true;
+            player.animation = 'get_hurt';
+            player.frame = 0;
+            player.actionElapsed = 0;
+          } else if (player.animation !== 'attack') {
+            player.animation = 'get_hurt';
+            player.frame = 0;
+            player.actionElapsed = 0;
           }
         }
       } else {
@@ -478,11 +450,7 @@ export class GameWorldScene extends BaseScene {
       if (chest.timer >= CHEST_COLLECT_MS) {
         this.gold += chest.gold;
         this.float(`+${chest.gold} gold`, chest.x, chest.y - 40, '#fc0');
-        if (chest.gear) {
-          this.gearCount += 1;
-          this.buffParty(1);
-          this.float('Gear found! +1 DMG', chest.x, chest.y - 60, '#0ff');
-        }
+        if (chest.gear) this.addGear();
         if (chest.stone) {
           this.soulStones += 1;
           this.float('+1 Soul Stone!', chest.x, chest.y - 60, '#0f0');
@@ -491,11 +459,11 @@ export class GameWorldScene extends BaseScene {
     }
     this.chests = this.chests.filter((c) => c.timer < CHEST_COLLECT_MS);
 
-    // Animate frames at ~10 FPS for every entity.
+    // Animate frames at ~10 FPS.
     this.lastFrameTime += deltaTime;
     if (this.lastFrameTime >= FRAME_DURATION_MS) {
       this.lastFrameTime = 0;
-      for (const m of this.partyMembers()) m.frame = (m.frame + 1) % FRAME_COUNT;
+      player.frame = (player.frame + 1) % FRAME_COUNT;
       for (const entity of this.entities.values()) {
         entity.frame = (entity.frame + 1) % FRAME_COUNT;
       }
@@ -539,6 +507,7 @@ export class GameWorldScene extends BaseScene {
       target.animation = 'death';
       target.frame = 0;
       target.actionElapsed = 0;
+      this.gainXp(target.isBoss ? 50 : 10);
       // Every slain monster drops a chest; bosses drop a Soul Stone chest.
       this.chests.push({
         x: target.x,
@@ -552,81 +521,33 @@ export class GameWorldScene extends BaseScene {
   }
 
   handleKeyDown(key: string) {
-    if (!this.player || this.player.dead || this.inInn) return;
-    if (key === ' ') {
-      this.startAttack();
+    if (!this.player || this.inInn) return;
+    if (key === 'c' || key === 'C') {
+      this.showCharacter = !this.showCharacter;
+      this.showInventory = false;
       return;
     }
-    if (key === 'h' || key === 'H') {
-      this.startHurt();
+    if (key === 'i' || key === 'I') {
+      this.showInventory = !this.showInventory;
+      this.showCharacter = false;
+      return;
+    }
+    if (key === 'm' || key === 'M' || key === 'Escape') {
+      this.game.onExitToMenu?.();
       return;
     }
     if (key === 'g' || key === 'G') {
       this.doGacha();
-      return;
-    }
-    const speed = 4;
-    switch (key) {
-      case 'ArrowLeft':
-      case 'a':
-        this.player.x -= speed;
-        this.player.facing = 'left';
-        break;
-      case 'ArrowRight':
-      case 'd':
-        this.player.x += speed;
-        this.player.facing = 'right';
-        break;
-      case 'ArrowUp':
-      case 'w':
-        this.player.y -= speed;
-        break;
-      case 'ArrowDown':
-      case 's':
-        this.player.y += speed;
-        break;
-      default:
-        return;
-    }
-    if (this.player.animation !== 'attack' && this.player.animation !== 'get_hurt') {
-      this.player.animation = 'walk';
-    }
-    // Keep the whole sprite on screen; feet cannot go below the ground line.
-    this.player.y = Math.max(190, Math.min(GROUND_Y, this.player.y));
-  }
-
-  handleKeyUp(key: string) {
-    if (!this.player || this.player.dead || this.inInn) return;
-    if (this.player.animation === 'attack' || this.player.animation === 'get_hurt') return;
-    switch (key) {
-      case 'ArrowLeft':
-      case 'a':
-      case 'ArrowRight':
-      case 'd':
-      case 'ArrowUp':
-      case 'w':
-      case 'ArrowDown':
-      case 's':
-        this.player.animation = 'idle';
-        this.player.frame = 0;
-        break;
     }
   }
 
   handleClick(): void {
-    if (this.player && !this.player.dead && !this.inInn) this.startAttack();
+    // Fully automatic: no click-to-attack.
   }
 
   private startAttack(): void {
     if (!this.player || this.player.dead || this.player.animation === 'attack' || this.player.animation === 'get_hurt') return;
     this.player.animation = 'attack';
-    this.player.frame = 0;
-    this.player.actionElapsed = 0;
-  }
-
-  private startHurt(): void {
-    if (!this.player || this.player.dead || this.player.animation === 'attack' || this.player.animation === 'get_hurt') return;
-    this.player.animation = 'get_hurt';
     this.player.frame = 0;
     this.player.actionElapsed = 0;
   }
@@ -637,67 +558,14 @@ export class GameWorldScene extends BaseScene {
       return;
     }
 
-    // Sky
-    const sky = ctx.createLinearGradient(0, 0, 0, HORIZON_Y);
-    sky.addColorStop(0, '#1a0a1a');
-    sky.addColorStop(1, '#2a1a2a');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, this.width, HORIZON_Y);
-
-    // Distant skyline silhouettes for depth.
-    ctx.fillStyle = '#120a14';
-    const towers = [
-      { x: 80, w: 60, h: 90 },
-      { x: 180, w: 40, h: 140 },
-      { x: 300, w: 80, h: 70 },
-      { x: 900, w: 50, h: 120 },
-      { x: 1000, w: 90, h: 80 },
-      { x: 1150, w: 60, h: 150 },
-    ];
-    for (const t of towers) ctx.fillRect(t.x, HORIZON_Y - t.h, t.w, t.h);
-
-    // Moon / eclipse
-    ctx.fillStyle = '#3a2a1a';
-    ctx.beginPath();
-    ctx.arc(this.width - 200, 150, 60, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#0a0a0f';
-    ctx.beginPath();
-    ctx.arc(this.width - 180, 140, 55, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Perspective floor (~3D style).
-    const floor = ctx.createLinearGradient(0, HORIZON_Y, 0, this.height);
-    floor.addColorStop(0, '#241a24');
-    floor.addColorStop(1, '#0a0a0f');
-    ctx.fillStyle = floor;
-    ctx.fillRect(0, HORIZON_Y, this.width, this.height - HORIZON_Y);
-
-    // Grid: vertical lines converging to the vanishing point.
-    ctx.strokeStyle = '#3a2a3a';
-    ctx.lineWidth = 1;
-    const vx = this.width / 2;
-    for (let x = -400; x <= this.width + 400; x += 160) {
-      ctx.beginPath();
-      ctx.moveTo(vx, HORIZON_Y);
-      ctx.lineTo(x, this.height);
-      ctx.stroke();
+    // New pixel-art dungeon map background.
+    const bg = this.game.assetLoader.get('map_bg');
+    if (bg) {
+      ctx.drawImage(bg, 0, 0, this.width, this.height);
+    } else {
+      ctx.fillStyle = '#141018';
+      ctx.fillRect(0, 0, this.width, this.height);
     }
-    // Horizontal lines with perspective spacing (cluster near the horizon).
-    for (let i = 1; i <= 6; i++) {
-      const t = i / 6;
-      const y = HORIZON_Y + (this.height - HORIZON_Y) * t * t;
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(this.width, y);
-      ctx.stroke();
-    }
-
-    // Zone name
-    this.drawText('Sanctuary of the Last Lantern', 20, 40, {
-      font: 'bold 24px "Times New Roman", serif',
-      color: '#c0a060',
-    });
 
     // Stage HUD: acts and stages, boss every 10th stage.
     const act = Math.floor((this.stage - 1) / 10) + 1;
@@ -706,20 +574,28 @@ export class GameWorldScene extends BaseScene {
       color: '#c0a060',
       align: 'center',
     });
-    this.drawText(`Gold: ${this.gold} | Stones: ${this.soulStones} | Gear: ${this.gearCount}`, this.width / 2, 68, {
-      font: '16px monospace',
-      color: '#fff',
-      align: 'center',
-    });
+    this.drawText(
+      `Lv ${this.stats.level} | Gold: ${this.gold} | Stones: ${this.soulStones} | Items: ${this.inventory.length}`,
+      this.width / 2,
+      68,
+      { font: '16px monospace', color: '#fff', align: 'center' }
+    );
+    // XP bar under the HUD.
+    const xpWidth = 200;
+    const xpX = this.width / 2 - xpWidth / 2;
+    ctx.fillStyle = '#101018';
+    ctx.fillRect(xpX, 82, xpWidth, 6);
+    ctx.fillStyle = '#0f0';
+    ctx.fillRect(xpX, 82, xpWidth * (this.stats.xp / this.xpToNext(this.stats.level)), 6);
     if (this.stage % 10 === 0) {
-      this.drawText('BOSS STAGE', this.width / 2, 96, {
+      this.drawText('BOSS STAGE', this.width / 2, 104, {
         font: 'bold 18px monospace',
         color: '#f33',
         align: 'center',
       });
     }
     if (this.stageBreak) {
-      this.drawText(`Stage cleared! +${STAGE_HEAL} HP`, this.width / 2, 96, {
+      this.drawText(`Stage cleared! +${STAGE_HEAL} HP`, this.width / 2, 104, {
         font: '16px monospace',
         color: '#0f0',
         align: 'center',
@@ -734,12 +610,6 @@ export class GameWorldScene extends BaseScene {
       { font: '14px monospace', color: this.connected ? '#0f0' : '#f80', align: 'right' }
     );
 
-    // Render monsters, farther rows (smaller y) first for depth.
-    const sorted = [...this.entities.values()].sort((a, b) => a.y - b.y);
-    for (const entity of sorted) {
-      this.renderCharacter(ctx, entity);
-    }
-
     // Chests on the ground.
     for (const chest of this.chests) {
       ctx.fillStyle = '#5a3a1a';
@@ -749,10 +619,13 @@ export class GameWorldScene extends BaseScene {
       ctx.fillRect(chest.x - 3, chest.y - 19, 6, 8);
     }
 
-    // Party: companions then leader.
-    for (const c of this.companions) {
-      if (!c.dead) this.renderCharacter(ctx, c);
+    // Monsters, farther rows (smaller y) first for depth.
+    const sorted = [...this.entities.values()].sort((a, b) => a.y - b.y);
+    for (const entity of sorted) {
+      this.renderCharacter(ctx, entity);
     }
+
+    // Hero.
     if (this.player) {
       this.renderCharacter(ctx, this.player);
     }
@@ -767,11 +640,71 @@ export class GameWorldScene extends BaseScene {
       });
     }
 
+    // Overlays.
+    if (this.showCharacter) this.renderCharacterPanel(ctx);
+    if (this.showInventory) this.renderInventoryPanel(ctx);
+
     // Controls hint
-    this.drawText('Auto-battle ON · G: Gacha (50g) · WASD to move', 20, this.height - 20, {
+    this.drawText('Auto-battle ON · C: Character · I: Inventory · G: Gacha · M: Menu', 20, this.height - 20, {
       font: '14px monospace',
       color: '#555',
     });
+  }
+
+  private renderCharacterPanel(ctx: CanvasRenderingContext2D): void {
+    const w = 360;
+    const h = 250;
+    const x = this.width / 2 - w / 2;
+    const y = this.height / 2 - h / 2;
+    ctx.fillStyle = 'rgba(10, 8, 16, 0.92)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#c0a060';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+    const player = this.player;
+    const lines = [
+      'CHARACTER',
+      `Level: ${this.stats.level}`,
+      `HP: ${player?.hp ?? 0} / ${player?.maxHp ?? 0}`,
+      `Attack: ${player?.damage ?? 0}`,
+      `Defense: ${this.stats.defense}`,
+      `XP: ${this.stats.xp} / ${this.xpToNext(this.stats.level)}`,
+      `Gold: ${this.gold}   Stones: ${this.soulStones}`,
+      '',
+      'C to close',
+    ];
+    lines.forEach((line, i) => {
+      this.drawText(line, x + 24, y + 36 + i * 24, {
+        font: i === 0 ? 'bold 20px "Times New Roman", serif' : '16px monospace',
+        color: i === 0 ? '#c0a060' : '#fff',
+      });
+    });
+  }
+
+  private renderInventoryPanel(ctx: CanvasRenderingContext2D): void {
+    const w = 420;
+    const h = 300;
+    const x = this.width / 2 - w / 2;
+    const y = this.height / 2 - h / 2;
+    ctx.fillStyle = 'rgba(10, 8, 16, 0.92)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#c0a060';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+    this.drawText('INVENTORY', x + 24, y + 36, {
+      font: 'bold 20px "Times New Roman", serif',
+      color: '#c0a060',
+    });
+    if (this.inventory.length === 0) {
+      this.drawText('Empty. Kill monsters to find gear!', x + 24, y + 76, { font: '16px monospace', color: '#fff' });
+    }
+    this.inventory.slice(-8).forEach((item, i) => {
+      this.drawText(`${item.name} [${item.rarity}] +${item.attack} ATK`, x + 24, y + 76 + i * 26, {
+        font: '16px monospace',
+        color: item.rarity === 'Epic' ? '#0ff' : item.rarity === 'Rare' ? '#0f0' : '#fff',
+      });
+    });
+    this.drawText('I to close', x + 24, y + h - 24, { font: '14px monospace', color: '#888' });
   }
 
   private renderInn(ctx: CanvasRenderingContext2D): void {
@@ -802,7 +735,7 @@ export class GameWorldScene extends BaseScene {
       color: '#c0a060',
       align: 'center',
     });
-    this.drawText('Resting... the party is healed.', this.width / 2, this.height / 2 - 20, {
+    this.drawText('Resting... you are healed.', this.width / 2, this.height / 2 - 20, {
       font: '16px monospace',
       color: '#fff',
       align: 'center',
@@ -821,9 +754,8 @@ export class GameWorldScene extends BaseScene {
     const frameWidth = img ? img.naturalWidth / FRAME_COUNT : 160;
     const frameHeight = img ? img.naturalHeight : 144;
     const frameX = entity.frame * frameWidth;
-    // Pseudo-3D depth: farther entities (smaller y) render smaller. Bosses are huge.
-    const depthScale =
-      (0.7 + 0.3 * Math.max(0, Math.min(1, (entity.y - 450) / 150))) * CHARACTER_SCALE * (entity.isBoss ? 1.6 : 1);
+    // Native pixel size; bosses are bigger.
+    const depthScale = CHARACTER_SCALE * (entity.isBoss ? 1.6 : 1);
     const destW = frameWidth * depthScale;
     const destH = frameHeight * depthScale;
 
@@ -855,12 +787,12 @@ export class GameWorldScene extends BaseScene {
       const barY = entity.y - destH - 10;
       ctx.fillStyle = '#301010';
       ctx.fillRect(barX, barY, barW, 5);
-      ctx.fillStyle = entity.role ? '#0f0' : '#f33';
+      ctx.fillStyle = entity.id === 'local' ? '#0f0' : '#f33';
       ctx.fillRect(barX, barY, barW * (entity.hp / entity.maxHp), 5);
     }
 
-    // Name label (hordes stay label-free to avoid clutter).
-    const label = entity.label ?? (entity.id === 'local' || entity.role === 'leader' ? 'You' : undefined);
+    // Name label (monsters stay label-free except bosses).
+    const label = entity.label ?? (entity.id === 'local' ? 'You' : undefined);
     if (label) {
       const labelY = entity.labelAbove ? entity.y - destH - 24 : entity.y + 20;
       this.drawText(label, entity.x, labelY, {
