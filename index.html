@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>GUNAW — The Eclipse of Ash</title>
-    <script type="module" crossorigin src="/GUNAW/assets/index-D4EQginX.js"></script>
-    <link rel="stylesheet" crossorigin href="/GUNAW/assets/index-Bm5h6a3Y.css">
+    <script type="module" crossorigin src="/GUNAW/assets/index-CD1RH1rS.js"></script>
+    <link rel="stylesheet" crossorigin href="/GUNAW/assets/index-J4a45Lph.css">
   </head>
   <body>
     <div id="stage">
@@ -38,6 +38,35 @@
       </div>
 
       <!-- ============ CLASS SELECT ============ -->
+      <div id="screen-classselect" class="screen bg-menu hidden">
+        <div id="classselect-panel">
+          <div id="classselect-title">CHOOSE YOUR CLASS</div>
+          <div id="class-portraits">
+            <div class="class-card" data-class="penitente">
+              <img class="class-portrait ui-img" src="/GUNAW/assets/portraits/penitente.png" alt="Penitente" />
+              <div class="class-card-name">Penitente</div>
+              <div class="class-card-role">Warrior · Tank</div>
+            </div>
+            <div class="class-card" data-class="bayang">
+              <img class="class-portrait ui-img" src="/GUNAW/assets/portraits/bayang.png" alt="Bayang" />
+              <div class="class-card-name">Bayang</div>
+              <div class="class-card-role">Rogue · Fast DPS</div>
+            </div>
+            <div class="class-card" data-class="dhanur">
+              <img class="class-portrait ui-img" src="/GUNAW/assets/portraits/dhanur.png" alt="Dhanur" />
+              <div class="class-card-name">Dhanur</div>
+              <div class="class-card-role">Ranger · Ranged</div>
+            </div>
+            <div class="class-card" data-class="ruesi">
+              <img class="class-portrait ui-img" src="/GUNAW/assets/portraits/ruesi.png" alt="Ruesi" />
+              <div class="class-card-name">Ruesi</div>
+              <div class="class-card-role">Mage · Ranged</div>
+            </div>
+          </div>
+          <div id="classselect-hint">Click a portrait to start your adventure</div>
+        </div>
+      </div>
+
       <!-- ============ GAME CANVAS ============ -->
       <canvas id="game-canvas" width="1280" height="720" class="hidden"></canvas>
 
