@@ -1,4 +1,4 @@
-// Monster definitions and horde spawns for the game world.
+// Monster definitions and wave spawns for the game world.
 // Sprites: 6-frame strips, 160x144 frames, native facing LEFT
 // (right-facing is a horizontal mirror at render time).
 
@@ -23,35 +23,33 @@ export interface MonsterSpawn {
   dir: 1 | -1;
 }
 
-// Hordes are laid out in 3 depth rows; positions are deterministic so the
-// map looks the same on every load.
-const HORDE_ROWS = [
-  { y: 500, count: 8, offsetX: 0 },
-  { y: 550, count: 8, offsetX: 45 },
-  { y: 600, count: 8, offsetX: 90 },
-];
+const ROW_Y = [500, 550, 600];
 
-const HORDE_SPACING = 130;
-const HORDE_START_X = 140;
-
-export const MONSTER_SPAWNS: MonsterSpawn[] = HORDE_ROWS.flatMap((row, rowIndex) =>
-  Array.from({ length: row.count }, (_, i) => {
-    const type = MONSTER_TYPES[(i + rowIndex * 2) % MONSTER_TYPES.length];
-    const x = HORDE_START_X + i * HORDE_SPACING + row.offsetX;
-    const radius = 35 + ((i * 7 + rowIndex * 13) % 30);
-    return {
-      type: type.id,
+// Deterministic wave layout: more monsters each wave, capped at 24.
+export function getWaveSpawns(wave: number): MonsterSpawn[] {
+  const count = Math.min(6 + wave * 2, 24);
+  const cols = Math.ceil(count / ROW_Y.length);
+  const spacing = Math.min(130, 1000 / cols);
+  const spawns: MonsterSpawn[] = [];
+  for (let i = 0; i < count; i++) {
+    const row = i % ROW_Y.length;
+    const col = Math.floor(i / ROW_Y.length);
+    const x = 160 + col * spacing + row * 40;
+    const radius = 30 + ((i * 7 + wave * 13) % 25);
+    spawns.push({
+      type: MONSTER_TYPES[(i + wave) % MONSTER_TYPES.length].id,
       x,
-      y: row.y,
+      y: ROW_Y[row],
       patrol: {
         minX: Math.max(90, x - radius),
         maxX: Math.min(1190, x + radius),
       },
-      speed: 18 + ((i * 5 + rowIndex * 7) % 15),
-      dir: (i + rowIndex) % 2 === 0 ? 1 : -1,
-    };
-  })
-);
+      speed: 18 + ((i * 5 + wave * 7) % 15),
+      dir: (i + wave) % 2 === 0 ? 1 : -1,
+    });
+  }
+  return spawns;
+}
 
 function suffix(anim: MonsterAnimation): string {
   return anim === 'idle' ? '' : `_${anim}`;

@@ -1,11 +1,12 @@
 // Game world scene — the actual gameplay canvas.
-// Idle game loop: the player auto-attacks nearby monsters, monsters fight back,
-// and on player death the game returns to the lobby.
+// Idle game loop with waves: the player auto-attacks nearby monsters,
+// clears a wave to advance to the next one, and on death wakes up at the Inn
+// to rest and retry the current wave.
 
 import { BaseScene } from '../core/BaseScene';
 import type { Game } from '../core/Game';
 import type { ClassId, ZoneId } from '@gunaw/shared';
-import { MONSTER_SPAWNS, monsterAssetKey, type MonsterAnimation } from '../utils/monsters';
+import { getWaveSpawns, monsterAssetKey, type MonsterAnimation } from '../utils/monsters';
 
 interface GameEntity {
   id: string;
@@ -32,12 +33,23 @@ interface GameEntity {
 const FRAME_COUNT = 6;
 const FRAME_DURATION_MS = 100;
 const ACTION_DURATION_MS = 720;
-const DEATH_TO_LOBBY_MS = 1200;
+const DEATH_SEQUENCE_MS = 1200;
+const INN_DURATION_MS = 2500;
+const WAVE_BREAK_MS = 2000;
 const GROUND_Y = 600;
 const HORIZON_Y = 380;
-const PLAYER_MAX_HP = 100;
-const MONSTER_MAX_HP = 40;
 const CHARACTER_SCALE = 1.3;
+
+// Easy-going idle balance: the player is sturdy and hits hard; monsters are
+// weak and slow, and grow tougher each wave.
+const PLAYER_MAX_HP = 150;
+const PLAYER_DAMAGE = 15;
+const PLAYER_COOLDOWN = 800;
+const MONSTER_BASE_HP = 30;
+const MONSTER_HP_PER_WAVE = 5;
+const MONSTER_DAMAGE = 3;
+const MONSTER_COOLDOWN = 1800;
+const WAVE_HEAL = 25;
 
 export class GameWorldScene extends BaseScene {
   private game: Game;
@@ -47,6 +59,11 @@ export class GameWorldScene extends BaseScene {
   private entities: Map<string, GameEntity> = new Map();
   private connected = false;
   private lastFrameTime = 0;
+  private wave = 1;
+  private waveBreak = false;
+  private breakTimer = 0;
+  private inInn = false;
+  private innTimer = 0;
 
   constructor(ctx: CanvasRenderingContext2D, w: number, h: number, game: Game) {
     super(ctx, w, h);
@@ -57,8 +74,12 @@ export class GameWorldScene extends BaseScene {
     this.classId = (params?.classId as ClassId) ?? 'penitente';
     this.zoneId = 'hub_lantern';
     this.connected = false;
-    this.entities.clear();
     this.lastFrameTime = 0;
+    this.wave = 1;
+    this.waveBreak = false;
+    this.breakTimer = 0;
+    this.inInn = false;
+    this.innTimer = 0;
 
     this.player = {
       id: 'local',
@@ -75,15 +96,23 @@ export class GameWorldScene extends BaseScene {
       },
       hp: PLAYER_MAX_HP,
       maxHp: PLAYER_MAX_HP,
-      damage: 12,
+      damage: PLAYER_DAMAGE,
       attackRange: 260,
-      attackCooldown: 900,
+      attackCooldown: PLAYER_COOLDOWN,
       attackTimer: 0,
       actionElapsed: 0,
       dead: false,
     };
 
-    MONSTER_SPAWNS.forEach((spawn, index) => {
+    this.spawnWave(this.wave);
+
+    // TODO: Connect to Colyseus server
+    // this.connectToServer();
+  }
+
+  private spawnWave(wave: number): void {
+    this.entities.clear();
+    getWaveSpawns(wave).forEach((spawn, index) => {
       this.entities.set(`monster_${index}`, {
         id: `monster_${index}`,
         x: spawn.x,
@@ -99,19 +128,23 @@ export class GameWorldScene extends BaseScene {
           death: monsterAssetKey(spawn.type, 'death'),
         },
         patrol: { minX: spawn.patrol.minX, maxX: spawn.patrol.maxX, dir: spawn.dir, speed: spawn.speed },
-        hp: MONSTER_MAX_HP,
-        maxHp: MONSTER_MAX_HP,
-        damage: 6,
+        hp: MONSTER_BASE_HP + (wave - 1) * MONSTER_HP_PER_WAVE,
+        maxHp: MONSTER_BASE_HP + (wave - 1) * MONSTER_HP_PER_WAVE,
+        damage: MONSTER_DAMAGE,
         attackRange: 140,
-        attackCooldown: 1400,
+        attackCooldown: MONSTER_COOLDOWN,
         attackTimer: 0,
         actionElapsed: 0,
         dead: false,
       });
     });
+  }
 
-    // TODO: Connect to Colyseus server
-    // this.connectToServer();
+  private enterInn(): void {
+    this.inInn = true;
+    this.innTimer = 0;
+    this.waveBreak = false;
+    this.entities.clear();
   }
 
   private async connectToServer() {
@@ -127,11 +160,42 @@ export class GameWorldScene extends BaseScene {
     const player = this.player;
     if (!player) return;
 
-    // Death sequence: hold for a moment, then return to the lobby.
+    // At the Inn: rest, then retry the current wave at full HP.
+    if (this.inInn) {
+      this.innTimer += deltaTime;
+      if (this.innTimer >= INN_DURATION_MS) {
+        this.inInn = false;
+        player.x = 640;
+        player.y = GROUND_Y;
+        player.hp = player.maxHp;
+        player.dead = false;
+        player.animation = 'idle';
+        player.frame = 0;
+        player.attackTimer = 0;
+        this.spawnWave(this.wave);
+      }
+      return;
+    }
+
+    // Death sequence: collapse for a moment, then wake up at the Inn.
     if (player.dead) {
       player.actionElapsed += deltaTime;
-      if (player.actionElapsed >= DEATH_TO_LOBBY_MS) this.game.onPlayerDeath?.();
+      if (player.actionElapsed >= DEATH_SEQUENCE_MS) this.enterInn();
       return;
+    }
+
+    // Wave flow: clear all monsters to advance, with a short break and heal.
+    if (this.waveBreak) {
+      this.breakTimer += deltaTime;
+      if (this.breakTimer >= WAVE_BREAK_MS) {
+        this.wave += 1;
+        this.waveBreak = false;
+        this.spawnWave(this.wave);
+      }
+    } else if (this.entities.size === 0) {
+      this.waveBreak = true;
+      this.breakTimer = 0;
+      player.hp = Math.min(player.maxHp, player.hp + WAVE_HEAL);
     }
 
     this.updateAction(player, deltaTime);
@@ -251,7 +315,7 @@ export class GameWorldScene extends BaseScene {
   }
 
   handleKeyDown(key: string) {
-    if (!this.player || this.player.dead) return;
+    if (!this.player || this.player.dead || this.inInn) return;
     if (key === ' ') {
       this.startAttack();
       return;
@@ -291,7 +355,8 @@ export class GameWorldScene extends BaseScene {
   }
 
   handleKeyUp(key: string) {
-    if (!this.player || this.player.dead || this.player.animation === 'attack' || this.player.animation === 'get_hurt') return;
+    if (!this.player || this.player.dead || this.inInn) return;
+    if (this.player.animation === 'attack' || this.player.animation === 'get_hurt') return;
     switch (key) {
       case 'ArrowLeft':
       case 'a':
@@ -308,7 +373,7 @@ export class GameWorldScene extends BaseScene {
   }
 
   handleClick(): void {
-    if (this.player && !this.player.dead) this.startAttack();
+    if (this.player && !this.player.dead && !this.inInn) this.startAttack();
   }
 
   private startAttack(): void {
@@ -326,6 +391,11 @@ export class GameWorldScene extends BaseScene {
   }
 
   render(ctx: CanvasRenderingContext2D) {
+    if (this.inInn) {
+      this.renderInn(ctx);
+      return;
+    }
+
     // Sky
     const sky = ctx.createLinearGradient(0, 0, 0, HORIZON_Y);
     sky.addColorStop(0, '#1a0a1a');
@@ -388,6 +458,20 @@ export class GameWorldScene extends BaseScene {
       color: '#c0a060',
     });
 
+    // Wave HUD
+    this.drawText(`Wave ${this.wave}`, this.width / 2, 40, {
+      font: 'bold 24px "Times New Roman", serif',
+      color: '#c0a060',
+      align: 'center',
+    });
+    if (this.waveBreak) {
+      this.drawText(`Wave cleared! +${WAVE_HEAL} HP`, this.width / 2, 75, {
+        font: '16px monospace',
+        color: '#0f0',
+        align: 'center',
+      });
+    }
+
     // Connection status
     this.drawText(
       this.connected ? '● SERVER CONNECTED' : '○ OFFLINE (stub)',
@@ -411,6 +495,46 @@ export class GameWorldScene extends BaseScene {
     this.drawText('Auto-attack ON · WASD / Arrows to move', 20, this.height - 20, {
       font: '14px monospace',
       color: '#555',
+    });
+  }
+
+  private renderInn(ctx: CanvasRenderingContext2D): void {
+    // Warm inn interior.
+    ctx.fillStyle = '#2a1a0a';
+    ctx.fillRect(0, 0, this.width, this.height);
+    const glow = ctx.createRadialGradient(
+      this.width / 2,
+      this.height / 2,
+      50,
+      this.width / 2,
+      this.height / 2,
+      500
+    );
+    glow.addColorStop(0, '#4a3018');
+    glow.addColorStop(1, '#2a1a0a');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, this.width, this.height);
+
+    // Bed.
+    ctx.fillStyle = '#5a3a1a';
+    ctx.fillRect(this.width / 2 - 150, this.height / 2, 300, 120);
+    ctx.fillStyle = '#c0a060';
+    ctx.fillRect(this.width / 2 - 150, this.height / 2, 300, 30);
+
+    this.drawText('Welcome to the Inn', this.width / 2, this.height / 2 - 60, {
+      font: 'bold 32px "Times New Roman", serif',
+      color: '#c0a060',
+      align: 'center',
+    });
+    this.drawText('Resting... your wounds are healed.', this.width / 2, this.height / 2 - 20, {
+      font: '16px monospace',
+      color: '#fff',
+      align: 'center',
+    });
+    this.drawText('Zzz...', this.width / 2, this.height / 2 + 170, {
+      font: '20px monospace',
+      color: '#c0a060',
+      align: 'center',
     });
   }
 

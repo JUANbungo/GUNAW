@@ -92,12 +92,7 @@ function startGame(classId: ClassId): void {
   embers.stop();
   for (const el of Object.values(screens)) el.classList.add('hidden');
   gameCanvas.classList.remove('hidden');
-  const game = new Game('game-canvas', classId);
-  game.onPlayerDeath = () => {
-    game.stop();
-    gameCanvas.classList.add('hidden');
-    showScreen('mainmenu');
-  };
+  new Game('game-canvas', classId);
 }
 
 // Load everything behind the loading screen, then enter the main menu.
