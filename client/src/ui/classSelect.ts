@@ -11,6 +11,7 @@ import {
 } from './config';
 import { applyPedestalPosition, HeroStripAnimator } from './heroStrip';
 import type { Preloader } from './preloader';
+import { playClassSfx } from './sfx';
 
 interface ClassSelectHandlers {
   onBack: () => void;
@@ -78,6 +79,7 @@ export class ClassSelectUI {
     this.selected = id;
     // Clicking a hero plays its attack animation once, then back to idle.
     this.animators.get(id)?.playOnce(this.preloader.get(HERO_ATTACK_STRIPS[id]));
+    playClassSfx(id, 'attack');
     this.updateInfoBar();
   }
 
