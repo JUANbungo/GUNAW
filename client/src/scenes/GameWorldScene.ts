@@ -62,6 +62,36 @@ interface FloatText {
   color: string;
 }
 
+interface Projectile {
+  x: number;
+  y: number;
+  target: GameEntity | null;
+  lastX: number;
+  lastY: number;
+  speed: number;
+  assetKey: string;
+  damage: number;
+  frame: number;
+  frameTimer: number;
+  facing: 'left' | 'right';
+  done: boolean;
+}
+
+interface PendingHit {
+  timer: number;
+  target: GameEntity;
+  damage: number;
+}
+
+// Ranged classes fire projectiles; melee classes hit up close.
+const CLASS_PROJECTILES: Partial<Record<ClassId, { key: string; speed: number }>> = {
+  dhanur: { key: 'proj_arrow', speed: 420 },
+  ruesi: { key: 'proj_fireball', speed: 300 },
+};
+const RANGED_RANGE = 260;
+const MELEE_RANGE = 100;
+const MELEE_HIT_DELAY_MS = 250;
+
 const FRAME_COUNT = 6;
 const FRAME_DURATION_MS = 100;
 const ACTION_DURATION_MS = 720;
@@ -97,6 +127,8 @@ export class GameWorldScene extends BaseScene {
   private entities: Map<string, GameEntity> = new Map(); // monsters
   private chests: Chest[] = [];
   private floats: FloatText[] = [];
+  private projectiles: Projectile[] = [];
+  private pendingHits: PendingHit[] = [];
   private connected = false;
   private lastFrameTime = 0;
   private stage = 1;
@@ -130,6 +162,8 @@ export class GameWorldScene extends BaseScene {
     this.showInventory = false;
     this.chests = [];
     this.floats = [];
+    this.projectiles = [];
+    this.pendingHits = [];
     this.inventory = [];
     this.stats = { level: 1, xp: 0, defense: HERO_DEFENSE };
 
@@ -149,7 +183,7 @@ export class GameWorldScene extends BaseScene {
       hp: HERO_MAX_HP,
       maxHp: HERO_MAX_HP,
       damage: HERO_DAMAGE,
-      attackRange: 260,
+      attackRange: CLASS_PROJECTILES[this.classId] ? RANGED_RANGE : MELEE_RANGE,
       attackCooldown: HERO_COOLDOWN,
       attackTimer: 0,
       actionElapsed: 0,
@@ -165,6 +199,8 @@ export class GameWorldScene extends BaseScene {
   private spawnStage(stage: number): void {
     this.entities.clear();
     this.chests = [];
+    this.projectiles = [];
+    this.pendingHits = [];
     this.stageBreak = false;
 
     if (stage % 10 === 0) {
@@ -238,6 +274,8 @@ export class GameWorldScene extends BaseScene {
     this.stageBreak = false;
     this.entities.clear();
     this.chests = [];
+    this.projectiles = [];
+    this.pendingHits = [];
   }
 
   private async connectToServer() {
@@ -390,7 +428,27 @@ export class GameWorldScene extends BaseScene {
       ) {
         this.startAttack();
         player.attackTimer = 0;
-        this.damageMonster(target, player.damage);
+        const proj = CLASS_PROJECTILES[this.classId];
+        if (proj) {
+          // Ranged: fire a projectile that homes in on the target.
+          this.projectiles.push({
+            x: player.x,
+            y: player.y - 70,
+            target,
+            lastX: target.x,
+            lastY: target.y - 70,
+            speed: proj.speed,
+            assetKey: proj.key,
+            damage: player.damage,
+            frame: 0,
+            frameTimer: 0,
+            facing: player.facing,
+            done: false,
+          });
+        } else {
+          // Melee: the hit lands mid-swing.
+          this.pendingHits.push({ timer: MELEE_HIT_DELAY_MS, target, damage: player.damage });
+        }
       }
     } else if (player.animation === 'walk') {
       player.animation = 'idle';
@@ -443,6 +501,45 @@ export class GameWorldScene extends BaseScene {
         }
       }
     }
+
+    // Pending melee hits land mid-swing.
+    for (const hit of this.pendingHits) {
+      hit.timer -= deltaTime;
+      if (hit.timer <= 0 && !hit.target.dead) {
+        this.damageMonster(hit.target, hit.damage);
+        this.float('Hit!', hit.target.x, hit.target.y - 120, '#fff');
+      }
+    }
+    this.pendingHits = this.pendingHits.filter((h) => h.timer > 0);
+
+    // Projectiles home in on their target and deal damage on arrival.
+    for (const p of this.projectiles) {
+      if (p.target && !p.target.dead) {
+        p.lastX = p.target.x;
+        p.lastY = p.target.y - 70;
+      }
+      const dx = p.lastX - p.x;
+      const dy = p.lastY - p.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const step = (p.speed * deltaTime) / 1000;
+      p.facing = dx < 0 ? 'left' : 'right';
+      p.frameTimer += deltaTime;
+      if (p.frameTimer >= 60) {
+        p.frameTimer = 0;
+        p.frame = (p.frame + 1) % FRAME_COUNT;
+      }
+      if (dist <= step + 12) {
+        if (p.target && !p.target.dead) {
+          this.damageMonster(p.target, p.damage);
+          this.float('Hit!', p.lastX, p.lastY - 40, '#fc0');
+        }
+        p.done = true;
+      } else {
+        p.x += (dx / dist) * step;
+        p.y += (dy / dist) * step;
+      }
+    }
+    this.projectiles = this.projectiles.filter((p) => !p.done);
 
     // Chests: auto-collect after a short delay.
     for (const chest of this.chests) {
@@ -628,6 +725,23 @@ export class GameWorldScene extends BaseScene {
     // Hero.
     if (this.player) {
       this.renderCharacter(ctx, this.player);
+    }
+
+    // Projectiles in flight.
+    for (const p of this.projectiles) {
+      const img = this.game.assetLoader.get(p.assetKey);
+      if (!img) continue;
+      const fw = img.naturalWidth / FRAME_COUNT;
+      const fh = img.naturalHeight;
+      ctx.save();
+      if (p.facing === 'left') {
+        ctx.translate(p.x, p.y);
+        ctx.scale(-1, 1);
+        ctx.drawImage(img, p.frame * fw, 0, fw, fh, -fw / 2, -fh / 2, fw, fh);
+      } else {
+        ctx.drawImage(img, p.frame * fw, 0, fw, fh, p.x - fw / 2, p.y - fh / 2, fw, fh);
+      }
+      ctx.restore();
     }
 
     // Floating texts.

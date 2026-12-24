@@ -44,6 +44,8 @@ export class Game {
       }
     }
     assets.push({ key: 'map_bg', path: '/assets/map/dungeon_bg.png' });
+    assets.push({ key: 'proj_arrow', path: '/assets/sprites/projectiles/arrow.png' });
+    assets.push({ key: 'proj_fireball', path: '/assets/sprites/projectiles/fireball.png' });
     void this.assetLoader.load(assets).then(() => this.switchTo('gameworld', { classId }));
 
     this.loop(0);
