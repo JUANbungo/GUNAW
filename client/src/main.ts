@@ -1,11 +1,10 @@
-// Entry point — screen flow: Loading -> Main Menu -> Class Select -> Game world.
+// Entry point — screen flow: Loading -> Main Menu -> Game world (no class select).
 // Menu screens are DOM/CSS inside a responsive 16:9 stage; the canvas is used for gameplay.
 
 import type { ClassId } from '@gunaw/shared';
 import { Game } from './core/Game';
 import { MusicPlayer } from './ui/audio';
 import { EmberField } from './ui/embers';
-import { ClassSelectUI } from './ui/classSelect';
 import { ModalManager } from './ui/modals';
 import { initMainMenu } from './ui/mainMenu';
 import { Preloader } from './ui/preloader';
@@ -13,7 +12,10 @@ import { loadSettings } from './ui/settings';
 import { STAGE_WIDTH, UI_IMAGE_PATHS } from './ui/config';
 import './style.css';
 
-type ScreenName = 'loading' | 'mainmenu' | 'classselect';
+type ScreenName = 'loading' | 'mainmenu';
+
+// Default party leader; companions are Knight (penitente) and Priest (ruesi).
+const DEFAULT_CLASS: ClassId = 'dhanur';
 
 const stage = document.getElementById('stage')!;
 const gameCanvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -30,7 +32,6 @@ applyStageScale();
 const screens: Record<ScreenName, HTMLElement> = {
   loading: document.getElementById('screen-loading')!,
   mainmenu: document.getElementById('screen-mainmenu')!,
-  classselect: document.getElementById('screen-classselect')!,
 };
 let currentScreen: ScreenName = 'loading';
 
@@ -41,7 +42,7 @@ const embers = new EmberField(document.getElementById('ember-canvas') as HTMLCan
 const music = new MusicPlayer('/assets/audio/bgm/menu.mp3', settings.musicVolume);
 
 const tryPlayMusic = () => {
-  if (currentScreen !== 'mainmenu' && currentScreen !== 'classselect') return;
+  if (currentScreen !== 'mainmenu') return;
   if (!music.isPaused) return;
   music.fadeIn();
 };
@@ -52,43 +53,31 @@ const modals = new ModalManager(settings, {
   onMusicVolume: (volume) => music.setVolume(volume),
 });
 
-const classSelectUI = new ClassSelectUI(preloader, {
-  onBack: () => showScreen('mainmenu'),
-  onPlay: (classId) => startGame(classId),
-});
-
 initMainMenu({
-  onStart: () => showScreen('classselect'),
+  onStart: () => startGame(DEFAULT_CLASS),
   onOptions: () => modals.open('options'),
   onExit: () => modals.open('exit'),
   onCredits: () => modals.open('credits'),
 });
 
 function showScreen(name: ScreenName): void {
-  if (currentScreen === 'classselect') classSelectUI.exit();
   currentScreen = name;
 
   for (const [key, el] of Object.entries(screens)) {
     el.classList.toggle('hidden', key !== name);
   }
 
-  if (name === 'classselect') {
-    classSelectUI.enter();
-  }
   if (name === 'mainmenu') {
     embers.start();
+    music.fadeIn();
   } else {
     embers.stop();
-  }
-  if (name === 'mainmenu' || name === 'classselect') {
-    music.fadeIn();
   }
 }
 
 function startGame(classId: ClassId): void {
   music.fadeOut();
   modals.closeAll();
-  classSelectUI.exit();
   embers.stop();
   for (const el of Object.values(screens)) el.classList.add('hidden');
   gameCanvas.classList.remove('hidden');
