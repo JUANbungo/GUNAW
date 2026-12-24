@@ -4,19 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>GUNAW — The Eclipse of Ash</title>
-    <script type="module" crossorigin src="/GUNAW/assets/index-CD1RH1rS.js"></script>
-    <link rel="stylesheet" crossorigin href="/GUNAW/assets/index-J4a45Lph.css">
+    <script type="module" crossorigin src="/assets/index-lD5k-xh0.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DNdL4rx-.css">
   </head>
   <body>
     <div id="stage">
       <!-- ============ LOADING SCREEN ============ -->
       <div id="screen-loading" class="screen bg-loading">
-        <img id="loading-title-banner" class="ui-img" src="/GUNAW/assets/ui/banners/title_banner.png" alt="GUNAW" />
+        <img id="loading-title-banner" class="ui-img" src="/assets/ui/banners/title_banner.png" alt="GUNAW" />
         <div id="loading-bottom">
           <div id="loading-status">LOADING... 0%</div>
           <div id="loading-bar">
-            <img id="loading-bar-frame" class="ui-img" src="/GUNAW/assets/ui/loading_bar/loading_bar_frame.png" alt="" />
-            <img id="loading-bar-fill" class="ui-img" src="/GUNAW/assets/ui/loading_bar/loading_bar_fill_amber.png" alt="" />
+            <img id="loading-bar-frame" class="ui-img" src="/assets/ui/loading_bar/loading_bar_frame.png" alt="" />
+            <img id="loading-bar-fill" class="ui-img" src="/assets/ui/loading_bar/loading_bar_fill_amber.png" alt="" />
           </div>
           <div id="loading-footer">Juan Bungo</div>
         </div>
@@ -26,45 +26,34 @@
       <div id="screen-mainmenu" class="screen bg-menu hidden">
         <canvas id="ember-canvas" width="1344" height="756"></canvas>
         <div id="menu-panel">
-          <img id="menu-title-banner" class="ui-img" src="/GUNAW/assets/ui/banners/title_banner.png" alt="GUNAW" />
+          <img id="menu-title-banner" class="ui-img" src="/assets/ui/banners/title_banner.png" alt="GUNAW" />
           <div id="menu-buttons">
-            <img id="btn-start" class="ui-img menu-btn" src="/GUNAW/assets/ui/buttons/btn_start_normal.png" alt="Start" />
-            <img id="btn-options" class="ui-img menu-btn" src="/GUNAW/assets/ui/buttons/btn_options_normal.png" alt="Options" />
-            <img id="btn-exit" class="ui-img menu-btn" src="/GUNAW/assets/ui/buttons/btn_exit_normal.png" alt="Exit" />
-            <img id="btn-credits" class="ui-img menu-btn" src="/GUNAW/assets/ui/buttons/btn_credits_normal.png" alt="Credits" />
+            <img id="btn-start" class="ui-img menu-btn" src="/assets/ui/buttons/btn_start_normal.png" alt="Start" />
+            <img id="btn-options" class="ui-img menu-btn" src="/assets/ui/buttons/btn_options_normal.png" alt="Options" />
+            <img id="btn-exit" class="ui-img menu-btn" src="/assets/ui/buttons/btn_exit_normal.png" alt="Exit" />
+            <img id="btn-credits" class="ui-img menu-btn" src="/assets/ui/buttons/btn_credits_normal.png" alt="Credits" />
           </div>
           <div id="menu-footer">Juan Bungo</div>
         </div>
       </div>
 
       <!-- ============ CLASS SELECT ============ -->
-      <div id="screen-classselect" class="screen bg-menu hidden">
-        <div id="classselect-panel">
-          <div id="classselect-title">CHOOSE YOUR CLASS</div>
-          <div id="class-portraits">
-            <div class="class-card" data-class="penitente">
-              <img class="class-portrait ui-img" src="/GUNAW/assets/portraits/penitente.png" alt="Penitente" />
-              <div class="class-card-name">Penitente</div>
-              <div class="class-card-role">Warrior · Tank</div>
-            </div>
-            <div class="class-card" data-class="bayang">
-              <img class="class-portrait ui-img" src="/GUNAW/assets/portraits/bayang.png" alt="Bayang" />
-              <div class="class-card-name">Bayang</div>
-              <div class="class-card-role">Rogue · Fast DPS</div>
-            </div>
-            <div class="class-card" data-class="dhanur">
-              <img class="class-portrait ui-img" src="/GUNAW/assets/portraits/dhanur.png" alt="Dhanur" />
-              <div class="class-card-name">Dhanur</div>
-              <div class="class-card-role">Ranger · Ranged</div>
-            </div>
-            <div class="class-card" data-class="ruesi">
-              <img class="class-portrait ui-img" src="/GUNAW/assets/portraits/ruesi.png" alt="Ruesi" />
-              <div class="class-card-name">Ruesi</div>
-              <div class="class-card-role">Mage · Ranged</div>
-            </div>
+      <div id="screen-classselect" class="screen bg-classselect hidden">
+        <img id="choose-class-banner" class="ui-img" src="/assets/ui/banners/choose_class_banner.png" alt="Choose your class" />
+        <img id="class-portrait" class="ui-img hidden" src="" alt="" />
+        <canvas id="hero-penitente" class="hero-canvas" width="160" height="144"></canvas>
+        <canvas id="hero-ruesi" class="hero-canvas" width="160" height="144"></canvas>
+        <canvas id="hero-dhanur" class="hero-canvas" width="160" height="144"></canvas>
+        <canvas id="hero-bayang" class="hero-canvas" width="160" height="144"></canvas>
+        <div id="class-info-bar">
+          <img id="class-nameplate" class="ui-img hidden" src="" alt="" />
+          <div id="class-info-text">
+            <div id="class-info-name">CHOOSE YOUR FATE</div>
+            <div id="class-info-role"></div>
           </div>
-          <div id="classselect-hint">Click a portrait to start your adventure</div>
         </div>
+        <img id="btn-back" class="ui-img screen-btn" src="/assets/ui/buttons/btn_back_normal.png" alt="Back" />
+        <img id="btn-play" class="ui-img screen-btn" src="/assets/ui/buttons/btn_play_normal.png" alt="Play" />
       </div>
 
       <!-- ============ GAME CANVAS ============ -->
@@ -91,7 +80,7 @@
             <input id="opt-fullscreen" type="checkbox" />
           </label>
           <div class="modal-buttons">
-            <img id="btn-options-confirm" class="ui-img modal-btn" src="/GUNAW/assets/ui/buttons/btn_confirm_normal.png" alt="Confirm" />
+            <img id="btn-options-confirm" class="ui-img modal-btn" src="/assets/ui/buttons/btn_confirm_normal.png" alt="Confirm" />
           </div>
         </div>
       </div>
@@ -101,8 +90,8 @@
           <div class="modal-title">EXIT GAME</div>
           <div class="modal-text">Are you sure you want to leave Tides of Iron &amp; Spirit?</div>
           <div class="modal-buttons">
-            <img id="btn-exit-confirm" class="ui-img modal-btn" src="/GUNAW/assets/ui/buttons/btn_confirm_normal.png" alt="Confirm" />
-            <img id="btn-exit-cancel" class="ui-img modal-btn" src="/GUNAW/assets/ui/buttons/btn_cancel_normal.png" alt="Cancel" />
+            <img id="btn-exit-confirm" class="ui-img modal-btn" src="/assets/ui/buttons/btn_confirm_normal.png" alt="Confirm" />
+            <img id="btn-exit-cancel" class="ui-img modal-btn" src="/assets/ui/buttons/btn_cancel_normal.png" alt="Cancel" />
           </div>
         </div>
       </div>
@@ -115,7 +104,7 @@
             Creator &amp; Game Director
           </div>
           <div class="modal-buttons">
-            <img id="btn-credits-confirm" class="ui-img modal-btn" src="/GUNAW/assets/ui/buttons/btn_confirm_normal.png" alt="Confirm" />
+            <img id="btn-credits-confirm" class="ui-img modal-btn" src="/assets/ui/buttons/btn_confirm_normal.png" alt="Confirm" />
           </div>
         </div>
       </div>
