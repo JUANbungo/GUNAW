@@ -1,6 +1,6 @@
 // Game world scene — the actual gameplay canvas.
-// Connects to Colyseus server and renders the hub/zones.
-// STUB: room join + basic rendering only. No combat yet.
+// Idle game loop: the player auto-attacks nearby monsters, monsters fight back,
+// and on player death the game returns to the lobby.
 
 import { BaseScene } from '../core/BaseScene';
 import type { Game } from '../core/Game';
@@ -19,12 +19,24 @@ interface GameEntity {
   label?: string;
   labelAbove?: boolean;
   patrol?: { minX: number; maxX: number; dir: 1 | -1; speed: number };
+  hp: number;
+  maxHp: number;
+  damage: number;
+  attackRange: number;
+  attackCooldown: number;
+  attackTimer: number;
+  actionElapsed: number;
+  dead: boolean;
 }
 
 const FRAME_COUNT = 6;
 const FRAME_DURATION_MS = 100;
 const ACTION_DURATION_MS = 720;
+const DEATH_TO_LOBBY_MS = 1200;
 const GROUND_Y = 600;
+const HORIZON_Y = 380;
+const PLAYER_MAX_HP = 100;
+const MONSTER_MAX_HP = 40;
 
 export class GameWorldScene extends BaseScene {
   private game: Game;
@@ -34,7 +46,6 @@ export class GameWorldScene extends BaseScene {
   private entities: Map<string, GameEntity> = new Map();
   private connected = false;
   private lastFrameTime = 0;
-  private actionElapsed = 0;
 
   constructor(ctx: CanvasRenderingContext2D, w: number, h: number, game: Game) {
     super(ctx, w, h);
@@ -46,7 +57,7 @@ export class GameWorldScene extends BaseScene {
     this.zoneId = 'hub_lantern';
     this.connected = false;
     this.entities.clear();
-    this.actionElapsed = 0;
+    this.lastFrameTime = 0;
 
     this.player = {
       id: 'local',
@@ -61,6 +72,14 @@ export class GameWorldScene extends BaseScene {
         attack: `class_${this.classId}_attack`,
         get_hurt: `class_${this.classId}_get_hurt`,
       },
+      hp: PLAYER_MAX_HP,
+      maxHp: PLAYER_MAX_HP,
+      damage: 12,
+      attackRange: 260,
+      attackCooldown: 900,
+      attackTimer: 0,
+      actionElapsed: 0,
+      dead: false,
     };
 
     MONSTER_SPAWNS.forEach((spawn, index) => {
@@ -79,6 +98,14 @@ export class GameWorldScene extends BaseScene {
           death: monsterAssetKey(spawn.type, 'death'),
         },
         patrol: { minX: spawn.patrol.minX, maxX: spawn.patrol.maxX, dir: spawn.dir, speed: spawn.speed },
+        hp: MONSTER_MAX_HP,
+        maxHp: MONSTER_MAX_HP,
+        damage: 6,
+        attackRange: 140,
+        attackCooldown: 1400,
+        attackTimer: 0,
+        actionElapsed: 0,
+        dead: false,
       });
     });
 
@@ -88,10 +115,6 @@ export class GameWorldScene extends BaseScene {
 
   private async connectToServer() {
     // STUB: Colyseus connection will be implemented here.
-    // import { Client } from 'colyseus.js';
-    // const client = new Client('ws://localhost:2567');
-    // const room = await client.joinOrCreate('sanctuary');
-    // room.onMessage(...)
     this.connected = true;
   }
 
@@ -103,28 +126,75 @@ export class GameWorldScene extends BaseScene {
     const player = this.player;
     if (!player) return;
 
-    if (player.animation === 'attack' || player.animation === 'get_hurt') {
-      this.actionElapsed += deltaTime;
-      if (this.actionElapsed >= ACTION_DURATION_MS) {
-        player.animation = 'idle';
-        player.frame = 0;
-        this.actionElapsed = 0;
+    // Death sequence: hold for a moment, then return to the lobby.
+    if (player.dead) {
+      player.actionElapsed += deltaTime;
+      if (player.actionElapsed >= DEATH_TO_LOBBY_MS) this.game.onPlayerDeath?.();
+      return;
+    }
+
+    this.updateAction(player, deltaTime);
+
+    // Idle game: the player automatically attacks the nearest monster in range.
+    player.attackTimer += deltaTime;
+    if (
+      player.attackTimer >= player.attackCooldown &&
+      player.animation !== 'attack' &&
+      player.animation !== 'get_hurt'
+    ) {
+      const target = this.nearestMonster(player);
+      if (target) {
+        player.facing = target.x < player.x ? 'left' : 'right';
+        this.startAttack();
+        player.attackTimer = 0;
+        this.damageMonster(target, player.damage);
       }
     }
 
-    // Monster patrol: walk back and forth within their range.
     for (const entity of this.entities.values()) {
-      const patrol = entity.patrol;
-      if (!patrol) continue;
-      entity.x += (patrol.dir * patrol.speed * deltaTime) / 1000;
-      entity.facing = patrol.dir === 1 ? 'right' : 'left';
-      entity.animation = 'walk';
-      if (entity.x <= patrol.minX) {
-        entity.x = patrol.minX;
-        patrol.dir = 1;
-      } else if (entity.x >= patrol.maxX) {
-        entity.x = patrol.maxX;
-        patrol.dir = -1;
+      if (entity.dead) {
+        entity.actionElapsed += deltaTime;
+        continue;
+      }
+      this.updateAction(entity, deltaTime);
+
+      const dx = player.x - entity.x;
+      const dy = player.y - entity.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= entity.attackRange) {
+        // In range: stop patrolling and fight back.
+        entity.facing = dx < 0 ? 'left' : 'right';
+        entity.attackTimer += deltaTime;
+        if (entity.attackTimer >= entity.attackCooldown && entity.animation !== 'attack') {
+          entity.animation = 'attack';
+          entity.frame = 0;
+          entity.actionElapsed = 0;
+          entity.attackTimer = 0;
+          player.hp = Math.max(0, player.hp - entity.damage);
+          if (player.hp === 0) {
+            player.dead = true;
+            player.animation = 'get_hurt';
+            player.frame = 0;
+            player.actionElapsed = 0;
+          } else if (player.animation !== 'attack') {
+            player.animation = 'get_hurt';
+            player.frame = 0;
+            player.actionElapsed = 0;
+          }
+        }
+      } else {
+        const patrol = entity.patrol;
+        if (!patrol) continue;
+        entity.x += (patrol.dir * patrol.speed * deltaTime) / 1000;
+        entity.facing = patrol.dir === 1 ? 'right' : 'left';
+        entity.animation = 'walk';
+        if (entity.x <= patrol.minX) {
+          entity.x = patrol.minX;
+          patrol.dir = 1;
+        } else if (entity.x >= patrol.maxX) {
+          entity.x = patrol.maxX;
+          patrol.dir = -1;
+        }
       }
     }
 
@@ -137,11 +207,50 @@ export class GameWorldScene extends BaseScene {
         entity.frame = (entity.frame + 1) % FRAME_COUNT;
       }
     }
+
+    // Remove monsters whose death animation has finished.
+    for (const [id, entity] of this.entities) {
+      if (entity.dead && entity.actionElapsed >= ACTION_DURATION_MS) this.entities.delete(id);
+    }
+  }
+
+  private updateAction(entity: GameEntity, deltaTime: number): void {
+    if (entity.animation === 'attack' || entity.animation === 'get_hurt') {
+      entity.actionElapsed += deltaTime;
+      if (entity.actionElapsed >= ACTION_DURATION_MS) {
+        entity.animation = 'idle';
+        entity.frame = 0;
+        entity.actionElapsed = 0;
+      }
+    }
+  }
+
+  private nearestMonster(player: GameEntity): GameEntity | null {
+    let nearest: GameEntity | null = null;
+    let nearestDist = player.attackRange;
+    for (const entity of this.entities.values()) {
+      if (entity.dead) continue;
+      const dist = Math.hypot(player.x - entity.x, player.y - entity.y);
+      if (dist <= nearestDist) {
+        nearest = entity;
+        nearestDist = dist;
+      }
+    }
+    return nearest;
+  }
+
+  private damageMonster(target: GameEntity, damage: number): void {
+    target.hp = Math.max(0, target.hp - damage);
+    if (target.hp === 0 && !target.dead) {
+      target.dead = true;
+      target.animation = 'death';
+      target.frame = 0;
+      target.actionElapsed = 0;
+    }
   }
 
   handleKeyDown(key: string) {
-    // TODO: Movement input → send to server
-    if (!this.player) return;
+    if (!this.player || this.player.dead) return;
     if (key === ' ') {
       this.startAttack();
       return;
@@ -181,7 +290,7 @@ export class GameWorldScene extends BaseScene {
   }
 
   handleKeyUp(key: string) {
-    if (!this.player || this.player.animation === 'attack' || this.player.animation === 'get_hurt') return;
+    if (!this.player || this.player.dead || this.player.animation === 'attack' || this.player.animation === 'get_hurt') return;
     switch (key) {
       case 'ArrowLeft':
       case 'a':
@@ -198,32 +307,42 @@ export class GameWorldScene extends BaseScene {
   }
 
   handleClick(): void {
-    this.startAttack();
+    if (this.player && !this.player.dead) this.startAttack();
   }
 
   private startAttack(): void {
-    if (!this.player || this.player.animation === 'attack' || this.player.animation === 'get_hurt') return;
+    if (!this.player || this.player.dead || this.player.animation === 'attack' || this.player.animation === 'get_hurt') return;
     this.player.animation = 'attack';
     this.player.frame = 0;
-    this.actionElapsed = 0;
+    this.player.actionElapsed = 0;
   }
 
-  // Plays the get_hurt animation once; future damage handling can call this too.
   private startHurt(): void {
-    if (!this.player || this.player.animation === 'attack' || this.player.animation === 'get_hurt') return;
+    if (!this.player || this.player.dead || this.player.animation === 'attack' || this.player.animation === 'get_hurt') return;
     this.player.animation = 'get_hurt';
     this.player.frame = 0;
-    this.actionElapsed = 0;
+    this.player.actionElapsed = 0;
   }
 
   render(ctx: CanvasRenderingContext2D) {
-    // Sky gradient — dark gothic
-    const sky = ctx.createLinearGradient(0, 0, 0, this.height);
+    // Sky
+    const sky = ctx.createLinearGradient(0, 0, 0, HORIZON_Y);
     sky.addColorStop(0, '#1a0a1a');
-    sky.addColorStop(0.6, '#2a1a2a');
-    sky.addColorStop(1, '#0a0a0f');
+    sky.addColorStop(1, '#2a1a2a');
     ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, this.width, this.height);
+    ctx.fillRect(0, 0, this.width, HORIZON_Y);
+
+    // Distant skyline silhouettes for depth.
+    ctx.fillStyle = '#120a14';
+    const towers = [
+      { x: 80, w: 60, h: 90 },
+      { x: 180, w: 40, h: 140 },
+      { x: 300, w: 80, h: 70 },
+      { x: 900, w: 50, h: 120 },
+      { x: 1000, w: 90, h: 80 },
+      { x: 1150, w: 60, h: 150 },
+    ];
+    for (const t of towers) ctx.fillRect(t.x, HORIZON_Y - t.h, t.w, t.h);
 
     // Moon / eclipse
     ctx.fillStyle = '#3a2a1a';
@@ -235,15 +354,32 @@ export class GameWorldScene extends BaseScene {
     ctx.arc(this.width - 180, 140, 55, 0, Math.PI * 2);
     ctx.fill();
 
-    // Ground
-    ctx.fillStyle = '#1a1a0a';
-    ctx.fillRect(0, 600, this.width, this.height - 600);
-    ctx.strokeStyle = '#3a3a1a';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, 600);
-    ctx.lineTo(this.width, 600);
-    ctx.stroke();
+    // Perspective floor (~3D style).
+    const floor = ctx.createLinearGradient(0, HORIZON_Y, 0, this.height);
+    floor.addColorStop(0, '#241a24');
+    floor.addColorStop(1, '#0a0a0f');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, HORIZON_Y, this.width, this.height - HORIZON_Y);
+
+    // Grid: vertical lines converging to the vanishing point.
+    ctx.strokeStyle = '#3a2a3a';
+    ctx.lineWidth = 1;
+    const vx = this.width / 2;
+    for (let x = -400; x <= this.width + 400; x += 160) {
+      ctx.beginPath();
+      ctx.moveTo(vx, HORIZON_Y);
+      ctx.lineTo(x, this.height);
+      ctx.stroke();
+    }
+    // Horizontal lines with perspective spacing (cluster near the horizon).
+    for (let i = 1; i <= 6; i++) {
+      const t = i / 6;
+      const y = HORIZON_Y + (this.height - HORIZON_Y) * t * t;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(this.width, y);
+      ctx.stroke();
+    }
 
     // Zone name
     this.drawText('Sanctuary of the Last Lantern', 20, 40, {
@@ -271,7 +407,7 @@ export class GameWorldScene extends BaseScene {
     }
 
     // Controls hint
-    this.drawText('WASD / Arrows to move · Space / Click to attack · H: get hurt', 20, this.height - 20, {
+    this.drawText('Auto-attack ON · WASD / Arrows to move', 20, this.height - 20, {
       font: '14px monospace',
       color: '#555',
     });
@@ -284,8 +420,10 @@ export class GameWorldScene extends BaseScene {
     const frameWidth = img ? img.naturalWidth / FRAME_COUNT : 160;
     const frameHeight = img ? img.naturalHeight : 144;
     const frameX = entity.frame * frameWidth;
-    const destW = frameWidth;
-    const destH = frameHeight;
+    // Pseudo-3D depth: farther entities (smaller y) render smaller.
+    const depthScale = 0.7 + 0.3 * Math.max(0, Math.min(1, (entity.y - 450) / 150));
+    const destW = frameWidth * depthScale;
+    const destH = frameHeight * depthScale;
 
     ctx.save();
     if (entity.facing === 'right') {
@@ -307,6 +445,17 @@ export class GameWorldScene extends BaseScene {
       }
     }
     ctx.restore();
+
+    // HP bar above the sprite.
+    if (!entity.dead) {
+      const barW = 60 * depthScale;
+      const barX = entity.x - barW / 2;
+      const barY = entity.y - destH - 10;
+      ctx.fillStyle = '#301010';
+      ctx.fillRect(barX, barY, barW, 5);
+      ctx.fillStyle = entity.id === 'local' ? '#0f0' : '#f33';
+      ctx.fillRect(barX, barY, barW * (entity.hp / entity.maxHp), 5);
+    }
 
     // Name label (hordes stay label-free to avoid clutter).
     const label = entity.label ?? (entity.id === 'local' ? 'You' : undefined);

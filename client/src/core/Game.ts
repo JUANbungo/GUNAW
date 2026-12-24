@@ -16,6 +16,9 @@ export class Game {
   private scenes: Map<SceneName, BaseScene> = new Map();
   private currentScene: BaseScene | null = null;
   assetLoader: AssetLoader;
+  /** Called when the player dies; the app uses it to return to the lobby. */
+  onPlayerDeath: (() => void) | null = null;
+  private stopped = false;
   private lastTime = 0;
 
   constructor(canvasId: string, classId: ClassId) {
@@ -66,7 +69,12 @@ export class Game {
     });
   }
 
+  stop(): void {
+    this.stopped = true;
+  }
+
   private loop = (time: number) => {
+    if (this.stopped) return;
     const deltaTime = time - this.lastTime;
     this.lastTime = time;
 
