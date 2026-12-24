@@ -27,6 +27,18 @@ const FRAME_DURATION_MS = 100;
 const ACTION_DURATION_MS = 720;
 const GROUND_Y = 600;
 
+type Overlay = 'none' | 'select' | 'inventory' | 'character';
+
+const OVERLAY_KEYS: Record<string, Exclude<Overlay, 'none'>> = { m: 'select', i: 'inventory', c: 'character' };
+const INN_BACKGROUND = 'ui_inn';
+const INN_LABEL = 'Sanctuary of the Last Lantern';
+const REGIONS = [
+  { key: '1', label: 'Whispering Woods', tileset: 'tileset_base' },
+  { key: '2', label: 'Poison Marsh / Corrupted Wasteland', tileset: 'tileset_wilds' },
+  { key: '3', label: 'Frozen Slopes / Volcanic Abyss / Sand Ruins', tileset: 'tileset_wastes' },
+  { key: '4', label: 'Ruined Gothic Citadel / Ancient Crypt', tileset: 'tileset_gothic' },
+];
+
 export class GameWorldScene extends BaseScene {
   private game: Game;
   private classId: ClassId = 'penitente';
@@ -36,6 +48,9 @@ export class GameWorldScene extends BaseScene {
   private connected = false;
   private lastFrameTime = 0;
   private actionElapsed = 0;
+  private overlay: Overlay = 'none';
+  private backgroundKey = INN_BACKGROUND;
+  private zoneLabel = INN_LABEL;
 
   constructor(ctx: CanvasRenderingContext2D, w: number, h: number, game: Game) {
     super(ctx, w, h);
@@ -48,6 +63,9 @@ export class GameWorldScene extends BaseScene {
     this.connected = false;
     this.entities.clear();
     this.actionElapsed = 0;
+    this.overlay = 'none';
+    this.backgroundKey = INN_BACKGROUND;
+    this.zoneLabel = INN_LABEL;
 
     this.player = {
       id: 'local',
@@ -145,6 +163,26 @@ export class GameWorldScene extends BaseScene {
   handleKeyDown(key: string) {
     // TODO: Movement input → send to server
     if (!this.player) return;
+    const lower = key.toLowerCase();
+    if (lower === 'escape') {
+      this.overlay = 'none';
+      return;
+    }
+    const overlayKey = OVERLAY_KEYS[lower];
+    if (overlayKey) {
+      this.overlay = this.overlay === overlayKey ? 'none' : overlayKey;
+      return;
+    }
+    if (this.overlay === 'select') {
+      if (lower === 'b' || key === '0') {
+        this.travelTo(INN_BACKGROUND, INN_LABEL);
+        return;
+      }
+      const region = REGIONS.find((r) => r.key === key);
+      if (region) this.travelTo(region.tileset, region.label);
+      return;
+    }
+    if (this.overlay !== 'none') return;
     if (key === ' ') {
       this.startAttack();
       return;
@@ -202,7 +240,14 @@ export class GameWorldScene extends BaseScene {
   }
 
   handleClick(): void {
+    if (this.overlay !== 'none') return;
     this.startAttack();
+  }
+
+  private travelTo(backgroundKey: string, label: string): void {
+    this.backgroundKey = backgroundKey;
+    this.zoneLabel = label;
+    this.overlay = 'none';
   }
 
   private startAttack(): void {
@@ -223,36 +268,20 @@ export class GameWorldScene extends BaseScene {
   }
 
   render(ctx: CanvasRenderingContext2D) {
-    // Sky gradient — dark gothic
-    const sky = ctx.createLinearGradient(0, 0, 0, this.height);
-    sky.addColorStop(0, '#1a0a1a');
-    sky.addColorStop(0.6, '#2a1a2a');
-    sky.addColorStop(1, '#0a0a0f');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, this.width, this.height);
-
-    // Moon / eclipse
-    ctx.fillStyle = '#3a2a1a';
-    ctx.beginPath();
-    ctx.arc(this.width - 200, 150, 60, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#0a0a0f';
-    ctx.beginPath();
-    ctx.arc(this.width - 180, 140, 55, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Ground
-    ctx.fillStyle = '#1a1a0a';
-    ctx.fillRect(0, 600, this.width, this.height - 600);
-    ctx.strokeStyle = '#3a3a1a';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, 600);
-    ctx.lineTo(this.width, 600);
-    ctx.stroke();
+    if (this.overlay !== 'none') {
+      this.renderOverlay(ctx);
+      return;
+    }
+    const background = this.game.assetLoader.get(this.backgroundKey);
+    if (background) {
+      ctx.drawImage(background, 0, 0, this.width, this.height);
+    } else {
+      ctx.fillStyle = '#0a0a0f';
+      ctx.fillRect(0, 0, this.width, this.height);
+    }
 
     // Zone name
-    this.drawText('Sanctuary of the Last Lantern', 20, 40, {
+    this.drawText(this.zoneLabel, 20, 40, {
       font: 'bold 24px "Times New Roman", serif',
       color: '#c0a060',
     });
@@ -276,10 +305,29 @@ export class GameWorldScene extends BaseScene {
     }
 
     // Controls hint
-    this.drawText('WASD / Arrows to move · Space / Click to attack · H: get hurt', 20, this.height - 20, {
+    this.drawText('WASD move · Space attack · H hurt · M map · I inventory · C character', 20, this.height - 20, {
       font: '14px monospace',
       color: '#555',
     });
+  }
+
+  private renderOverlay(ctx: CanvasRenderingContext2D): void {
+    const key =
+      this.overlay === 'select' ? 'ui_select_level' : this.overlay === 'inventory' ? 'ui_inventory' : 'ui_character';
+    const img = this.game.assetLoader.get(key);
+    if (img) {
+      ctx.drawImage(img, 0, 0, this.width, this.height);
+    } else {
+      ctx.fillStyle = '#0a0a0f';
+      ctx.fillRect(0, 0, this.width, this.height);
+    }
+    const hint =
+      this.overlay === 'select'
+        ? '1-4: travel to zone · B: back to inn · I: inventory · C: character · M/Esc: close'
+        : this.overlay === 'inventory'
+          ? 'I/Esc: close'
+          : 'C/Esc: close';
+    this.drawText(hint, 20, this.height - 20, { font: '14px monospace', color: '#fff' });
   }
 
   private renderCharacter(ctx: CanvasRenderingContext2D, entity: GameEntity) {

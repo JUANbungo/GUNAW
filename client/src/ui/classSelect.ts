@@ -6,6 +6,7 @@ import { initButton } from './buttons';
 import {
   CLASS_ORDER,
   HERO_ATTACK_STRIPS,
+  HERO_PORTRAITS,
   HERO_STRIPS,
   PEDESTAL_POSITIONS,
 } from './config';
@@ -24,6 +25,7 @@ export class ClassSelectUI {
   private selected: ClassId | null = null;
   private hovered: ClassId | null = null;
   private playButton: HTMLImageElement;
+  private portrait: HTMLImageElement;
 
   constructor(
     private preloader: Preloader,
@@ -57,6 +59,8 @@ export class ClassSelectUI {
     this.playButton.addEventListener('click', () => {
       if (this.selected) this.handlers.onPlay(this.selected);
     });
+
+    this.portrait = document.getElementById('class-portrait') as HTMLImageElement;
 
     this.updateInfoBar();
   }
@@ -103,11 +107,14 @@ export class ClassSelectUI {
       barEl.style.setProperty('--class-accent', PEDESTAL_POSITIONS[active].accent);
       nameplate.src = `/assets/ui/panels/nameplate_${active}.png`;
       nameplate.classList.remove('hidden');
+      this.portrait.src = HERO_PORTRAITS[active];
+      this.portrait.classList.remove('hidden');
     } else {
       nameEl.textContent = 'CHOOSE YOUR FATE';
       roleEl.textContent = '';
       barEl.style.setProperty('--class-accent', '#c0a060');
       nameplate.classList.add('hidden');
+      this.portrait.classList.add('hidden');
     }
 
     this.playButton.classList.toggle('disabled', !this.selected);
