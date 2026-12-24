@@ -36,21 +36,33 @@
       </div>
 
       <!-- ============ CLASS SELECT ============ -->
-      <div id="screen-classselect" class="screen bg-classselect hidden">
-        <img id="choose-class-banner" class="ui-img" src="/assets/ui/banners/choose_class_banner.png" alt="Choose your class" />
-        <canvas id="hero-penitente" class="hero-canvas" width="160" height="144"></canvas>
-        <canvas id="hero-ruesi" class="hero-canvas" width="160" height="144"></canvas>
-        <canvas id="hero-dhanur" class="hero-canvas" width="160" height="144"></canvas>
-        <canvas id="hero-bayang" class="hero-canvas" width="160" height="144"></canvas>
-        <div id="class-info-bar">
-          <img id="class-nameplate" class="ui-img hidden" src="" alt="" />
-          <div id="class-info-text">
-            <div id="class-info-name">CHOOSE YOUR FATE</div>
-            <div id="class-info-role"></div>
+      <div id="screen-classselect" class="screen bg-menu hidden">
+        <div id="classselect-panel">
+          <div id="classselect-title">CHOOSE YOUR CLASS</div>
+          <div id="class-portraits">
+            <div class="class-card" data-class="penitente">
+              <img class="class-portrait ui-img" src="/assets/portraits/penitente.png" alt="Penitente" />
+              <div class="class-card-name">Penitente</div>
+              <div class="class-card-role">Warrior · Tank</div>
+            </div>
+            <div class="class-card" data-class="bayang">
+              <img class="class-portrait ui-img" src="/assets/portraits/bayang.png" alt="Bayang" />
+              <div class="class-card-name">Bayang</div>
+              <div class="class-card-role">Rogue · Fast DPS</div>
+            </div>
+            <div class="class-card" data-class="dhanur">
+              <img class="class-portrait ui-img" src="/assets/portraits/dhanur.png" alt="Dhanur" />
+              <div class="class-card-name">Dhanur</div>
+              <div class="class-card-role">Ranger · Ranged</div>
+            </div>
+            <div class="class-card" data-class="ruesi">
+              <img class="class-portrait ui-img" src="/assets/portraits/ruesi.png" alt="Ruesi" />
+              <div class="class-card-name">Ruesi</div>
+              <div class="class-card-role">Mage · Ranged</div>
+            </div>
           </div>
+          <div id="classselect-hint">Click a portrait to start your adventure</div>
         </div>
-        <img id="btn-back" class="ui-img screen-btn" src="/assets/ui/buttons/btn_back_normal.png" alt="Back" />
-        <img id="btn-play" class="ui-img screen-btn" src="/assets/ui/buttons/btn_play_normal.png" alt="Play" />
       </div>
 
       <!-- ============ GAME CANVAS ============ -->

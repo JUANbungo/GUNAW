@@ -147,57 +147,71 @@ body {
 
 /* ---------- Class select ---------- */
 
-#choose-class-banner {
+#classselect-panel {
   position: absolute;
-  top: 2%;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 40%;
-  height: auto;
-}
-
-.hero-canvas {
-  position: absolute;
-  width: calc(var(--u) * 160);
-  height: calc(var(--u) * 144);
-  transform: translateX(-50%);
-  image-rendering: pixelated;
-  cursor: pointer;
-}
-
-#class-info-bar {
-  position: absolute;
-  bottom: 3%;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 64%;
-  aspect-ratio: 1160 / 170;
-  background: url('/assets/ui/panels/bottom_info_bar.png') center / 100% 100% no-repeat;
+  inset: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: calc(var(--u) * 20);
-  padding: calc(var(--u) * 14) calc(var(--u) * 36);
+  justify-content: center;
+  gap: calc(var(--u) * 30);
 }
 
-#class-nameplate { height: calc(var(--u) * 68); width: auto; }
-
-#class-info-name {
-  font-size: calc(var(--u) * 30);
+#classselect-title {
+  font-size: calc(var(--u) * 46);
   font-weight: bold;
-  color: var(--class-accent, #c0a060);
-  letter-spacing: calc(var(--u) * 1);
+  color: #c0a060;
+  letter-spacing: calc(var(--u) * 4);
+  text-shadow: 0 0 calc(var(--u) * 12) #000;
 }
 
-#class-info-role {
+/* Portraits sit side by side, adjacent, and are clicked to pick a class. */
+#class-portraits { display: flex; flex-direction: row; }
+
+.class-card {
+  width: calc(var(--u) * 240);
+  cursor: pointer;
+  background: #0a0a10;
+  border: calc(var(--u) * 3) solid #4a3a22;
+  transition: transform 0.15s, border-color 0.15s;
+}
+
+.class-card + .class-card { border-left-width: calc(var(--u) * 1); }
+
+.class-card:hover {
+  border-color: #c0a060;
+  transform: translateY(calc(var(--u) * -6));
+  position: relative;
+  z-index: 1;
+}
+
+.class-portrait {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+}
+
+.class-card-name {
+  text-align: center;
+  font-size: calc(var(--u) * 26);
+  font-weight: bold;
+  color: #e8d9b0;
+  padding-top: calc(var(--u) * 8);
+}
+
+.class-card-role {
+  text-align: center;
+  font-size: calc(var(--u) * 16);
+  color: #8a7a5a;
+  padding: calc(var(--u) * 2) 0 calc(var(--u) * 10);
+}
+
+#classselect-hint {
   font-size: calc(var(--u) * 20);
-  color: #b8a888;
-  margin-top: calc(var(--u) * 4);
+  font-style: italic;
+  color: #6a5a3a;
 }
-
-.screen-btn { width: calc(var(--u) * 240); height: auto; cursor: pointer; position: absolute; bottom: calc(var(--u) * 30); }
-#btn-back { left: calc(var(--u) * 30); }
-#btn-play { right: calc(var(--u) * 30); }
-.screen-btn.disabled { opacity: 0.35; pointer-events: none; }
 
 /* ---------- Game canvas ---------- */
 

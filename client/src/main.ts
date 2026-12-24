@@ -1,16 +1,15 @@
-// Entry point — screen flow: Loading -> Main Menu -> Class Select -> Game world.
+// Entry point — screen flow: Loading -> Main Menu -> Class select -> Game world.
 // Menu screens are DOM/CSS inside a responsive 16:9 stage; the canvas is used for gameplay.
 
 import type { ClassId } from '@gunaw/shared';
 import { Game } from './core/Game';
-import { MusicPlayer } from './ui/audio';
+import { MusicPlayer, SfxPlayer } from './ui/audio';
 import { EmberField } from './ui/embers';
-import { ClassSelectUI } from './ui/classSelect';
 import { ModalManager } from './ui/modals';
 import { initMainMenu } from './ui/mainMenu';
 import { Preloader } from './ui/preloader';
 import { loadSettings } from './ui/settings';
-import { STAGE_WIDTH, UI_IMAGE_PATHS } from './ui/config';
+import { STAGE_WIDTH, UI_IMAGE_PATHS, SFX_PATHS } from './ui/config';
 import './style.css';
 
 type ScreenName = 'loading' | 'mainmenu' | 'classselect';
@@ -39,9 +38,11 @@ const preloader = new Preloader();
 const embers = new EmberField(document.getElementById('ember-canvas') as HTMLCanvasElement);
 
 const music = new MusicPlayer('/assets/audio/bgm/menu.mp3', settings.musicVolume);
+const sfx = new SfxPlayer(settings);
+void sfx.load(SFX_PATHS);
 
 const tryPlayMusic = () => {
-  if (currentScreen !== 'mainmenu' && currentScreen !== 'classselect') return;
+  if (currentScreen !== 'mainmenu') return;
   if (!music.isPaused) return;
   music.fadeIn();
 };
@@ -52,11 +53,6 @@ const modals = new ModalManager(settings, {
   onMusicVolume: (volume) => music.setVolume(volume),
 });
 
-const classSelectUI = new ClassSelectUI(preloader, {
-  onBack: () => showScreen('mainmenu'),
-  onPlay: (classId) => startGame(classId),
-});
-
 initMainMenu({
   onStart: () => showScreen('classselect'),
   onOptions: () => modals.open('options'),
@@ -64,35 +60,39 @@ initMainMenu({
   onCredits: () => modals.open('credits'),
 });
 
+// Class select: the four portraits sit side by side; click one to start.
+document.querySelectorAll<HTMLElement>('#class-portraits .class-card').forEach((card) => {
+  card.addEventListener('click', () => startGame(card.dataset.class as ClassId));
+});
+
 function showScreen(name: ScreenName): void {
-  if (currentScreen === 'classselect') classSelectUI.exit();
   currentScreen = name;
 
   for (const [key, el] of Object.entries(screens)) {
     el.classList.toggle('hidden', key !== name);
   }
 
-  if (name === 'classselect') {
-    classSelectUI.enter();
-  }
   if (name === 'mainmenu') {
     embers.start();
+    music.fadeIn();
   } else {
     embers.stop();
-  }
-  if (name === 'mainmenu' || name === 'classselect') {
-    music.fadeIn();
   }
 }
 
 function startGame(classId: ClassId): void {
   music.fadeOut();
   modals.closeAll();
-  classSelectUI.exit();
   embers.stop();
   for (const el of Object.values(screens)) el.classList.add('hidden');
   gameCanvas.classList.remove('hidden');
-  new Game('game-canvas', classId);
+  const game = new Game('game-canvas', classId);
+  game.sfx = sfx;
+  game.onExitToMenu = () => {
+    game.stop();
+    gameCanvas.classList.add('hidden');
+    showScreen('mainmenu');
+  };
 }
 
 // Load everything behind the loading screen, then enter the main menu.

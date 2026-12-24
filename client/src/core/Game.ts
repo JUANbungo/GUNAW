@@ -4,9 +4,11 @@
 import type { ClassId } from '@gunaw/shared';
 import { GameWorldScene } from '../scenes/GameWorldScene';
 import { ASSET_PATHS, CANVAS_HEIGHT, CANVAS_WIDTH } from '../utils/constants';
-import { MONSTERS, monsterAssetKey, monsterAssetPath, type MonsterAnimation } from '../utils/monsters';
+import { CLASS_PORTRAIT_PATHS } from '../ui/config';
+import { MONSTER_TYPES, monsterAssetKey, monsterAssetPath, type MonsterAnimation } from '../utils/monsters';
 import { AssetLoader } from './AssetLoader';
 import { BaseScene } from './BaseScene';
+import type { SfxPlayer } from '../ui/audio';
 
 type SceneName = 'gameworld';
 
@@ -16,6 +18,11 @@ export class Game {
   private scenes: Map<SceneName, BaseScene> = new Map();
   private currentScene: BaseScene | null = null;
   assetLoader: AssetLoader;
+  /** Called when the player chooses to return to the main menu. */
+  onExitToMenu: (() => void) | null = null;
+  /** Sound effects player, assigned by the app entry point. */
+  sfx: SfxPlayer | null = null;
+  private stopped = false;
   private lastTime = 0;
 
   constructor(canvasId: string, classId: ClassId) {
@@ -27,19 +34,26 @@ export class Game {
     this.scenes.set('gameworld', new GameWorldScene(this.ctx, CANVAS_WIDTH, CANVAS_HEIGHT, this));
     this.setupInput();
 
-    const strips = ASSET_PATHS.sprites.classes[classId];
-    const assets: { key: string; path: string }[] = [
-      { key: `class_${classId}`, path: strips.idle },
-      { key: `class_${classId}_walk`, path: strips.walk },
-      { key: `class_${classId}_attack`, path: strips.attack },
-      { key: `class_${classId}_get_hurt`, path: strips.getHurt },
-    ];
+    // Load every class so the player can switch in-game.
+    const assets: { key: string; path: string }[] = [];
+    const classIds: ClassId[] = ['penitente', 'ruesi', 'dhanur', 'bayang'];
+    for (const cid of classIds) {
+      const strips = ASSET_PATHS.sprites.classes[cid];
+      assets.push({ key: `class_${cid}`, path: strips.idle });
+      assets.push({ key: `class_${cid}_walk`, path: strips.walk });
+      assets.push({ key: `class_${cid}_attack`, path: strips.attack });
+      assets.push({ key: `class_${cid}_get_hurt`, path: strips.getHurt });
+      assets.push({ key: `portrait_${cid}`, path: CLASS_PORTRAIT_PATHS[cid] });
+    }
     const monsterAnims: MonsterAnimation[] = ['idle', 'walk', 'attack', 'get_hurt', 'death'];
-    for (const monster of MONSTERS) {
+    for (const type of MONSTER_TYPES) {
       for (const anim of monsterAnims) {
-        assets.push({ key: monsterAssetKey(monster.id, anim), path: monsterAssetPath(monster.id, anim) });
+        assets.push({ key: monsterAssetKey(type.id, anim), path: monsterAssetPath(type.id, anim) });
       }
     }
+    assets.push({ key: 'map_bg', path: '/assets/map/dungeon_bg.png' });
+    assets.push({ key: 'proj_arrow', path: '/assets/sprites/projectiles/arrow.png' });
+    assets.push({ key: 'proj_fireball', path: '/assets/sprites/projectiles/fireball.png' });
     void this.assetLoader.load(assets).then(() => this.switchTo('gameworld', { classId }));
 
     this.loop(0);
@@ -66,7 +80,12 @@ export class Game {
     });
   }
 
+  stop(): void {
+    this.stopped = true;
+  }
+
   private loop = (time: number) => {
+    if (this.stopped) return;
     const deltaTime = time - this.lastTime;
     this.lastTime = time;
 

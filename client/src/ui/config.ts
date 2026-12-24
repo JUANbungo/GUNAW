@@ -1,45 +1,12 @@
-// UI configuration — edit PEDESTAL_POSITIONS to fine-tune hero placement
-// on the class-select background (percentages of the 1344x756 stage).
-
-import type { ClassId } from '@gunaw/shared';
+// UI configuration — shared stage metrics and preload manifest.
 
 export const STAGE_WIDTH = 1344;
 export const STAGE_HEIGHT = 756;
 
-// Hero frame metrics: 160x144 px frames, feet baseline at Y = 136.
-export const HERO_FRAME_WIDTH = 160;
-export const HERO_FRAME_HEIGHT = 144;
-export const HERO_FEET_Y = 136;
-export const HERO_FRAME_COUNT = 6;
-
-export const PEDESTAL_POSITIONS: Record<ClassId, { xPct: number; feetYPct: number; accent: string }> = {
-  penitente: { xPct: 18.2, feetYPct: 61.8, accent: '#a855f7' }, // purple/crimson brazier
-  ruesi: { xPct: 38.7, feetYPct: 61.8, accent: '#eab308' }, // gold brazier
-  dhanur: { xPct: 61.3, feetYPct: 61.8, accent: '#dc2626' }, // red-white brazier
-  bayang: { xPct: 81.1, feetYPct: 61.8, accent: '#10b981' }, // emerald brazier
-};
-
-export const CLASS_ORDER: ClassId[] = ['penitente', 'ruesi', 'dhanur', 'bayang'];
-
 export const BACKGROUNDS = {
   loading: '/assets/ui/backgrounds_pixel/loading_bg_fallback.png',
   menu: '/assets/ui/backgrounds_pixel/menu_bg_fallback.png',
-  classSelect: '/assets/ui/backgrounds_pixel/class_select_bg_fallback.png',
 } as const;
-
-export const HERO_STRIPS: Record<ClassId, string> = {
-  penitente: '/assets/sprites/classes/penitente.png',
-  ruesi: '/assets/sprites/classes/ruesi.png',
-  dhanur: '/assets/sprites/classes/dhanur.png',
-  bayang: '/assets/sprites/classes/bayang.png',
-};
-
-export const HERO_ATTACK_STRIPS: Record<ClassId, string> = {
-  penitente: '/assets/sprites/classes/penitente_attack.png',
-  ruesi: '/assets/sprites/classes/ruesi_attack.png',
-  dhanur: '/assets/sprites/classes/dhanur_attack.png',
-  bayang: '/assets/sprites/classes/bayang_attack.png',
-};
 
 const BTN_STATES = ['normal', 'hover', 'pressed'] as const;
 
@@ -54,22 +21,46 @@ const BUTTON_BASE_PATHS = [
   'btn_cancel',
 ] as const;
 
+export const CLASS_PORTRAIT_PATHS: Record<string, string> = {
+  penitente: '/assets/portraits/penitente.png',
+  bayang: '/assets/portraits/bayang.png',
+  dhanur: '/assets/portraits/dhanur.png',
+  ruesi: '/assets/portraits/ruesi.png',
+};
+
 export const UI_IMAGE_PATHS: string[] = [
   ...Object.values(BACKGROUNDS),
+  ...Object.values(CLASS_PORTRAIT_PATHS),
   '/assets/ui/banners/title_banner.png',
-  '/assets/ui/banners/choose_class_banner.png',
   '/assets/ui/panels/left_menu_panel.png',
   '/assets/ui/panels/modal_frame.png',
   '/assets/ui/panels/bottom_info_bar.png',
-  '/assets/ui/panels/nameplate_penitente.png',
-  '/assets/ui/panels/nameplate_ruesi.png',
-  '/assets/ui/panels/nameplate_dhanur.png',
-  '/assets/ui/panels/nameplate_bayang.png',
   '/assets/ui/loading_bar/loading_bar_frame.png',
   '/assets/ui/loading_bar/loading_bar_fill_amber.png',
   ...BUTTON_BASE_PATHS.flatMap((base) =>
     BTN_STATES.map((state) => `/assets/ui/buttons/${base}_${state}.png`)
   ),
-  ...Object.values(HERO_STRIPS),
-  ...Object.values(HERO_ATTACK_STRIPS),
 ];
+
+// Sound effects: general events plus per-class attack/hurt/skill.
+export const SFX_PATHS: Record<string, string> = {
+  sfx_attack: '/assets/sfx/sfx_attack.wav',
+  sfx_death: '/assets/sfx/sfx_death.wav',
+  sfx_dodge: '/assets/sfx/sfx_dodge.wav',
+  sfx_hurt: '/assets/sfx/sfx_hurt.wav',
+  sfx_idle: '/assets/sfx/sfx_idle.wav',
+  sfx_skill: '/assets/sfx/sfx_skill.wav',
+  sfx_walk: '/assets/sfx/sfx_walk.wav',
+  penitente_attack: '/assets/sfx/penitente_attack.wav',
+  penitente_hurt: '/assets/sfx/penitente_hurt.wav',
+  penitente_skill: '/assets/sfx/penitente_skill.wav',
+  bayang_attack: '/assets/sfx/bayang_attack.wav',
+  bayang_hurt: '/assets/sfx/bayang_hurt.wav',
+  bayang_skill: '/assets/sfx/bayang_skill.wav',
+  dhanur_attack: '/assets/sfx/dhanur_attack.wav',
+  dhanur_hurt: '/assets/sfx/dhanur_hurt.wav',
+  dhanur_skill: '/assets/sfx/dhanur_skill.wav',
+  ruesi_attack: '/assets/sfx/ruesi_attack.wav',
+  ruesi_hurt: '/assets/sfx/ruesi_hurt.wav',
+  ruesi_skill: '/assets/sfx/ruesi_skill.wav',
+};
