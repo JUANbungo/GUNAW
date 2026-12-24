@@ -48,6 +48,18 @@ export const ASSET_PATHS = {
     menu: '/assets/audio/bgm/menu.mp3',
     sanctuary: '/assets/audio/bgm/sanctuary.mp3',
   },
+  screens: {
+    inn: '/assets/ui/screens/inn_respawn_interior.jpg',
+    inventory: '/assets/ui/screens/inventory_ui.jpg',
+    character: '/assets/ui/screens/character_status_ui.jpg',
+    selectLevel: '/assets/ui/screens/select_level_inn_screen.jpg',
+  },
+  tilesets: {
+    base: '/assets/tilesets/zone_00_base_rpg_tileset.jpg',
+    wilds: '/assets/tilesets/zones_01_03_swamp_wasteland_cavern.jpg',
+    wastes: '/assets/tilesets/zones_04_06_snow_volcano_desert.jpg',
+    gothic: '/assets/tilesets/zones_07_09_cemetery_crypt_gothic.jpg',
+  },
 } as const;
 
 export { GAME_CONFIG };

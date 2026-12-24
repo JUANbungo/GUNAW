@@ -181,6 +181,15 @@ body {
 
 #class-nameplate { height: calc(var(--u) * 68); width: auto; }
 
+#class-portrait {
+  position: absolute;
+  top: calc(var(--u) * 24);
+  left: calc(var(--u) * 24);
+  width: calc(var(--u) * 190);
+  height: auto;
+  border: calc(var(--u) * 2) solid #c0a060;
+}
+
 #class-info-name {
   font-size: calc(var(--u) * 30);
   font-weight: bold;

@@ -40,6 +40,16 @@ export class Game {
         assets.push({ key: monsterAssetKey(monster.id, anim), path: monsterAssetPath(monster.id, anim) });
       }
     }
+    assets.push(
+      { key: 'ui_inn', path: ASSET_PATHS.screens.inn },
+      { key: 'ui_inventory', path: ASSET_PATHS.screens.inventory },
+      { key: 'ui_character', path: ASSET_PATHS.screens.character },
+      { key: 'ui_select_level', path: ASSET_PATHS.screens.selectLevel },
+      { key: 'tileset_base', path: ASSET_PATHS.tilesets.base },
+      { key: 'tileset_wilds', path: ASSET_PATHS.tilesets.wilds },
+      { key: 'tileset_wastes', path: ASSET_PATHS.tilesets.wastes },
+      { key: 'tileset_gothic', path: ASSET_PATHS.tilesets.gothic },
+    );
     void this.assetLoader.load(assets).then(() => this.switchTo('gameworld', { classId }));
 
     this.loop(0);

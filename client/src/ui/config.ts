@@ -41,6 +41,13 @@ export const HERO_ATTACK_STRIPS: Record<ClassId, string> = {
   bayang: '/assets/sprites/classes/bayang_attack.png',
 };
 
+export const HERO_PORTRAITS: Record<ClassId, string> = {
+  penitente: '/assets/ui/portraits/penitente.jpg',
+  ruesi: '/assets/ui/portraits/ruesi.jpg',
+  dhanur: '/assets/ui/portraits/dhanur.jpg',
+  bayang: '/assets/ui/portraits/bayang.jpg',
+};
+
 const BTN_STATES = ['normal', 'hover', 'pressed'] as const;
 
 const BUTTON_BASE_PATHS = [
@@ -72,4 +79,5 @@ export const UI_IMAGE_PATHS: string[] = [
   ),
   ...Object.values(HERO_STRIPS),
   ...Object.values(HERO_ATTACK_STRIPS),
+  ...Object.values(HERO_PORTRAITS),
 ];
