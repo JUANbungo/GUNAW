@@ -42,17 +42,18 @@ const OVERLAY_KEYS: Record<string, Exclude<Overlay, 'none'>> = { m: 'select', i:
 const INN_BACKGROUND = 'ui_inn';
 const INN_LABEL = 'Sanctuary of the Last Lantern';
 // Numbers and click areas (1280x720 canvas) match the artwork on the Select Level map.
+// srcY/srcH cut the zone's horizontal band from its tile sheet (1344x756, 3 bands of 252px).
 const REGIONS = [
-  { key: '1', label: INN_LABEL, tileset: INN_BACKGROUND, x: 150, y: 95, w: 90, h: 100 },
-  { key: '2', label: 'Whispering Woods', tileset: 'tileset_base', x: 150, y: 145 + 50, w: 90, h: 72 },
-  { key: '3', label: 'Poison Marsh / Swamp', tileset: 'tileset_wilds', x: 160, y: 270, w: 90, h: 78 },
-  { key: '4', label: 'Corrupted Wasteland', tileset: 'tileset_wilds', x: 240, y: 200, w: 80, h: 72 },
-  { key: '5', label: 'Cavern Depths', tileset: 'tileset_wilds', x: 275, y: 272, w: 90, h: 75 },
-  { key: '6', label: 'Frozen Slopes', tileset: 'tileset_wastes', x: 315, y: 85, w: 90, h: 65 },
-  { key: '7', label: 'Volcanic Abyss', tileset: 'tileset_wastes', x: 400, y: 85, w: 90, h: 70 },
-  { key: '8', label: 'Sand Ruins / Oasis', tileset: 'tileset_wastes', x: 325, y: 180, w: 85, h: 80 },
-  { key: '9', label: 'Ruined Gothic Citadel', tileset: 'tileset_gothic', x: 415, y: 165, w: 85, h: 75 },
-  { key: '0', label: 'Ancient Crypt / Underworld', tileset: 'tileset_gothic', x: 400, y: 260, w: 100, h: 90 },
+  { key: '1', label: INN_LABEL, tileset: INN_BACKGROUND, x: 150, y: 95, w: 90, h: 100, srcY: 0, srcH: 756 },
+  { key: '2', label: 'Whispering Woods', tileset: 'tileset_base', x: 150, y: 145 + 50, w: 90, h: 72, srcY: 0, srcH: 756 },
+  { key: '3', label: 'Poison Marsh / Swamp', tileset: 'tileset_wilds', x: 160, y: 270, w: 90, h: 78, srcY: 0, srcH: 252 },
+  { key: '4', label: 'Corrupted Wasteland', tileset: 'tileset_wilds', x: 240, y: 200, w: 80, h: 72, srcY: 252, srcH: 252 },
+  { key: '5', label: 'Cavern Depths', tileset: 'tileset_wilds', x: 275, y: 272, w: 90, h: 75, srcY: 504, srcH: 252 },
+  { key: '6', label: 'Frozen Slopes', tileset: 'tileset_wastes', x: 315, y: 85, w: 90, h: 65, srcY: 0, srcH: 252 },
+  { key: '7', label: 'Volcanic Abyss', tileset: 'tileset_wastes', x: 400, y: 85, w: 90, h: 70, srcY: 252, srcH: 252 },
+  { key: '8', label: 'Sand Ruins / Oasis', tileset: 'tileset_wastes', x: 325, y: 180, w: 85, h: 80, srcY: 504, srcH: 252 },
+  { key: '9', label: 'Ruined Gothic Citadel', tileset: 'tileset_gothic', x: 415, y: 165, w: 85, h: 75, srcY: 0, srcH: 252 },
+  { key: '0', label: 'Ancient Crypt / Underworld', tileset: 'tileset_gothic', x: 400, y: 260, w: 100, h: 90, srcY: 252, srcH: 252 },
 ];
 
 interface SelectButton {
@@ -77,6 +78,7 @@ export class GameWorldScene extends BaseScene {
   private overlay: Overlay = 'none';
   private backgroundKey = INN_BACKGROUND;
   private zoneLabel = INN_LABEL;
+  private currentRegion: (typeof REGIONS)[number] | null = REGIONS[0];
 
   constructor(ctx: CanvasRenderingContext2D, w: number, h: number, game: Game) {
     super(ctx, w, h);
@@ -93,6 +95,7 @@ export class GameWorldScene extends BaseScene {
     this.overlay = 'none';
     this.backgroundKey = INN_BACKGROUND;
     this.zoneLabel = INN_LABEL;
+    this.currentRegion = REGIONS[0];
 
     this.player = {
       id: 'local',
@@ -225,11 +228,11 @@ export class GameWorldScene extends BaseScene {
     }
     if (this.overlay === 'select') {
       if (lower === 'b') {
-        this.travelTo(INN_BACKGROUND, INN_LABEL);
+        this.travelTo(INN_BACKGROUND, INN_LABEL, REGIONS[0]);
         return;
       }
       const region = REGIONS.find((r) => r.key === key);
-      if (region) this.travelTo(region.tileset, region.label);
+      if (region) this.travelTo(region.tileset, region.label, region);
       return;
     }
     if (this.overlay !== 'none') return;
@@ -285,13 +288,13 @@ export class GameWorldScene extends BaseScene {
     if (this.overlay === 'select') {
       const region = REGIONS.find(inside);
       if (region) {
-        this.travelTo(region.tileset, region.label);
+        this.travelTo(region.tileset, region.label, region);
         return;
       }
       const btn = this.getSelectButtons().find(inside);
       if (!btn) return;
       if (btn.id === 'inventory' || btn.id === 'character') this.overlay = btn.id;
-      else if (btn.id === 'inn') this.travelTo(INN_BACKGROUND, INN_LABEL);
+      else if (btn.id === 'inn') this.travelTo(INN_BACKGROUND, INN_LABEL, REGIONS[0]);
       else this.overlay = 'none';
       return;
     }
@@ -299,10 +302,11 @@ export class GameWorldScene extends BaseScene {
     this.startAttack();
   }
 
-  private travelTo(backgroundKey: string, label: string): void {
+  private travelTo(backgroundKey: string, label: string, region?: (typeof REGIONS)[number]): void {
     this.backgroundKey = backgroundKey;
     this.zoneLabel = label;
     this.overlay = 'none';
+    if (region) this.currentRegion = region;
     this.updateMonsters();
   }
 
@@ -330,7 +334,12 @@ export class GameWorldScene extends BaseScene {
     }
     const background = this.game.assetLoader.get(this.backgroundKey);
     if (background) {
-      ctx.drawImage(background, 0, 0, this.width, this.height);
+      if (this.backgroundKey === INN_BACKGROUND || !this.currentRegion) {
+        ctx.drawImage(background, 0, 0, this.width, this.height);
+      } else {
+        const { srcY, srcH } = this.currentRegion;
+        ctx.drawImage(background, 0, srcY, background.naturalWidth, srcH, 0, 0, this.width, this.height);
+      }
     } else {
       ctx.fillStyle = '#0a0a0f';
       ctx.fillRect(0, 0, this.width, this.height);
