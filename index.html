@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>GUNAW — The Eclipse of Ash</title>
-    <script type="module" crossorigin src="/GUNAW/assets/index-r9NZPT-P.js"></script>
-    <link rel="stylesheet" crossorigin href="/GUNAW/assets/index-7i6ArSGx.css">
+    <script type="module" crossorigin src="/GUNAW/assets/index-DMk26Ajv.js"></script>
+    <link rel="stylesheet" crossorigin href="/GUNAW/assets/index-C5B8QfL_.css">
   </head>
   <body>
     <div id="stage">
@@ -58,6 +58,25 @@
 
       <!-- ============ GAME CANVAS ============ -->
       <canvas id="game-canvas" width="1280" height="720" class="hidden"></canvas>
+
+      <!-- ============ TOUCH CONTROLS ============ -->
+      <div id="touch-controls" class="hidden">
+        <div id="touch-dpad">
+          <button class="touch-btn dpad-up" data-key="ArrowUp">▲</button>
+          <button class="touch-btn dpad-left" data-key="ArrowLeft">◀</button>
+          <button class="touch-btn dpad-down" data-key="ArrowDown">▼</button>
+          <button class="touch-btn dpad-right" data-key="ArrowRight">▶</button>
+        </div>
+        <div id="touch-actions">
+          <button class="touch-btn touch-action" data-key=" " id="touch-attack">⚔</button>
+          <button class="touch-btn touch-action" data-key="m" id="touch-map">🗺</button>
+        </div>
+      </div>
+
+      <div id="rotate-message" class="hidden">
+        <div class="rotate-icon">📱</div>
+        <div class="rotate-text">Please rotate your phone to landscape</div>
+      </div>
 
       <!-- ============ MODALS ============ -->
       <div id="modal-options" class="modal-overlay hidden">
