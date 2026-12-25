@@ -110,6 +110,19 @@ export class GameWorldScene extends BaseScene {
       },
     };
 
+    this.updateMonsters();
+
+    // TODO: Connect to Colyseus server
+    // this.connectToServer();
+  }
+
+  private updateMonsters(): void {
+    const isHub = this.backgroundKey === INN_BACKGROUND;
+    if (isHub) {
+      this.entities.clear();
+      return;
+    }
+    if (this.entities.size > 0) return;
     for (const def of MONSTERS) {
       this.entities.set(def.id, {
         id: def.id,
@@ -130,9 +143,6 @@ export class GameWorldScene extends BaseScene {
         patrol: { minX: def.patrol.minX, maxX: def.patrol.maxX, dir: 1, speed: 25 },
       });
     }
-
-    // TODO: Connect to Colyseus server
-    // this.connectToServer();
   }
 
   private async connectToServer() {
@@ -293,6 +303,7 @@ export class GameWorldScene extends BaseScene {
     this.backgroundKey = backgroundKey;
     this.zoneLabel = label;
     this.overlay = 'none';
+    this.updateMonsters();
   }
 
   private startAttack(): void {
