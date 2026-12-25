@@ -270,6 +270,93 @@ body {
 
 .modal-btn { width: calc(var(--u) * 240); height: auto; cursor: pointer; }
 
+/* ---------- Touch controls ---------- */
+
+#touch-controls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+}
+
+#touch-dpad {
+  position: absolute;
+  left: calc(var(--u) * 40);
+  bottom: calc(var(--u) * 40);
+  display: grid;
+  grid-template-columns: repeat(3, calc(var(--u) * 80));
+  grid-template-rows: repeat(3, calc(var(--u) * 80));
+  gap: calc(var(--u) * 4);
+  pointer-events: auto;
+}
+
+.touch-btn {
+  background: rgba(192, 160, 96, 0.3);
+  border: calc(var(--u) * 2) solid #c0a060;
+  color: #c0a060;
+  font-size: calc(var(--u) * 32);
+  border-radius: calc(var(--u) * 8);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.touch-btn:active {
+  background: rgba(192, 160, 96, 0.6);
+}
+
+.dpad-up { grid-column: 2; grid-row: 1; }
+.dpad-left { grid-column: 1; grid-row: 2; }
+.dpad-down { grid-column: 2; grid-row: 2; }
+.dpad-right { grid-column: 3; grid-row: 2; }
+
+#touch-actions {
+  position: absolute;
+  right: calc(var(--u) * 40);
+  bottom: calc(var(--u) * 40);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 16);
+  pointer-events: auto;
+}
+
+.touch-action {
+  width: calc(var(--u) * 100);
+  height: calc(var(--u) * 100);
+  border-radius: 50%;
+}
+
+#rotate-message {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: #0a0a0f;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 24);
+}
+
+.rotate-icon { font-size: calc(var(--u) * 80); }
+.rotate-text {
+  font-size: calc(var(--u) * 28);
+  color: #c0a060;
+  text-align: center;
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  #rotate-message:not(.hidden) { display: flex !important; }
+}
+
+@media (orientation: landscape) and (pointer: coarse) {
+  #rotate-message { display: none !important; }
+}
+
 /* ---------- CRT scanlines ---------- */
 
 #crt-overlay {

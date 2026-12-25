@@ -27,6 +27,7 @@ export class Game {
 
     this.scenes.set('gameworld', new GameWorldScene(this.ctx, CANVAS_WIDTH, CANVAS_HEIGHT, this));
     this.setupInput();
+    this.setupTouchControls();
 
     const strips = ASSET_PATHS.sprites.classes[classId];
     const assets: { key: string; path: string }[] = [
@@ -79,6 +80,43 @@ export class Game {
       const x = ((e.clientX - rect.left) / rect.width) * CANVAS_WIDTH;
       const y = ((e.clientY - rect.top) / rect.height) * CANVAS_HEIGHT;
       this.currentScene?.handleClick?.(x, y);
+    });
+  }
+
+  private setupTouchControls() {
+    const isTouch = matchMedia('(pointer: coarse)').matches;
+    const touchControls = document.getElementById('touch-controls');
+    const rotateMessage = document.getElementById('rotate-message');
+    if (!isTouch || !touchControls || !rotateMessage) return;
+
+    const updateVisibility = () => {
+      const isPortrait = window.innerHeight > window.innerWidth;
+      touchControls.classList.toggle('hidden', isPortrait);
+      rotateMessage.classList.toggle('hidden', !isPortrait);
+    };
+    updateVisibility();
+    window.addEventListener('resize', updateVisibility);
+    window.addEventListener('orientationchange', updateVisibility);
+
+    touchControls.querySelectorAll('.touch-btn').forEach((btn) => {
+      const key = (btn as HTMLElement).dataset.key!;
+      const isMoveKey = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(key);
+      const press = (e: Event) => {
+        e.preventDefault();
+        this.currentScene?.handleKeyDown?.(key);
+        btn.classList.add('active');
+      };
+      const release = (e: Event) => {
+        e.preventDefault();
+        if (isMoveKey) this.currentScene?.handleKeyUp?.(key);
+        btn.classList.remove('active');
+      };
+      btn.addEventListener('touchstart', press, { passive: false });
+      btn.addEventListener('touchend', release, { passive: false });
+      btn.addEventListener('touchcancel', release, { passive: false });
+      btn.addEventListener('mousedown', press);
+      btn.addEventListener('mouseup', release);
+      btn.addEventListener('mouseleave', release);
     });
   }
 
