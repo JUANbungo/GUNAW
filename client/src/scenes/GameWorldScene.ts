@@ -20,6 +20,11 @@ interface GameEntity {
   label?: string;
   labelAbove?: boolean;
   patrol?: { minX: number; maxX: number; dir: 1 | -1; speed: number };
+  hp: number;
+  maxHp: number;
+  isDead?: boolean;
+  deathElapsed?: number;
+  attackCooldown?: number;
 }
 
 const FRAME_COUNT = 6;
@@ -35,6 +40,17 @@ const MOVE_KEYS: Record<string, [number, number]> = {
   arrowdown: [0, 1], s: [0, 1],
 };
 const HUD_HEIGHT = 120;
+
+// Combat constants
+const PLAYER_MAX_HP = 100;
+const PLAYER_ATTACK_DAMAGE = 15;
+const PLAYER_ATTACK_RANGE = 120;
+const MONSTER_MAX_HP = 50;
+const MONSTER_ATTACK_DAMAGE = 10;
+const MONSTER_ATTACK_RANGE = 100;
+const MONSTER_ATTACK_COOLDOWN = 2000; // 2 seconds
+const MONSTER_RESPAWN_DELAY = 5000; // 5 seconds
+const DEATH_DURATION_MS = 600;
 
 type Overlay = 'none' | 'select' | 'inventory' | 'character';
 
@@ -105,6 +121,8 @@ export class GameWorldScene extends BaseScene {
       animation: 'idle',
       frame: 0,
       labelAbove: true,
+      hp: PLAYER_MAX_HP,
+      maxHp: PLAYER_MAX_HP,
       sprites: {
         idle: `class_${this.classId}`,
         walk: `class_${this.classId}_walk`,
@@ -134,6 +152,8 @@ export class GameWorldScene extends BaseScene {
         facing: 'left',
         animation: 'walk',
         frame: 0,
+        hp: MONSTER_MAX_HP,
+        maxHp: MONSTER_MAX_HP,
         sprites: {
           idle: monsterAssetKey(def.id, 'idle'),
           walk: monsterAssetKey(def.id, 'walk'),
@@ -144,6 +164,7 @@ export class GameWorldScene extends BaseScene {
         label: def.name,
         labelAbove: true,
         patrol: { minX: def.patrol.minX, maxX: def.patrol.maxX, dir: 1, speed: 25 },
+        attackCooldown: 0,
       });
     }
   }
@@ -165,6 +186,12 @@ export class GameWorldScene extends BaseScene {
     const player = this.player;
     if (!player) return;
 
+    // Handle player death/respawn
+    if (player.hp <= 0) {
+      this.respawnPlayer();
+      return;
+    }
+
     if (player.animation === 'attack' || player.animation === 'get_hurt') {
       this.actionElapsed += deltaTime;
       if (this.actionElapsed >= ACTION_DURATION_MS) {
@@ -179,8 +206,54 @@ export class GameWorldScene extends BaseScene {
 
     this.updateMovement(player, deltaTime);
 
-    // Monster patrol: walk back and forth within their range.
+    // Update monsters: patrol, attack, death, respawn
     for (const entity of this.entities.values()) {
+      // Handle death and respawn
+      if (entity.isDead) {
+        entity.deathElapsed = (entity.deathElapsed ?? 0) + deltaTime;
+        if (entity.deathElapsed >= DEATH_DURATION_MS + MONSTER_RESPAWN_DELAY) {
+          this.respawnMonster(entity);
+        }
+        continue;
+      }
+
+      // Handle hurt animation
+      if (entity.animation === 'get_hurt') {
+        entity.deathElapsed = (entity.deathElapsed ?? 0) + deltaTime;
+        if (entity.deathElapsed >= ACTION_DURATION_MS) {
+          entity.animation = 'idle';
+          entity.frame = 0;
+          entity.deathElapsed = 0;
+        }
+        continue;
+      }
+
+      // Update attack cooldown
+      if (entity.attackCooldown) {
+        entity.attackCooldown = Math.max(0, entity.attackCooldown - deltaTime);
+      }
+
+      // Monster AI: attack player if in range
+      const dist = Math.abs(entity.x - player.x);
+      const inFront = (entity.facing === 'right' && player.x > entity.x) || (entity.facing === 'left' && player.x < entity.x);
+      if (dist <= MONSTER_ATTACK_RANGE && inFront && !entity.attackCooldown) {
+        entity.animation = 'attack';
+        entity.frame = 0;
+        entity.attackCooldown = MONSTER_ATTACK_COOLDOWN;
+        this.damagePlayer(MONSTER_ATTACK_DAMAGE);
+        continue;
+      }
+      if (entity.animation === 'attack') {
+        entity.deathElapsed = (entity.deathElapsed ?? 0) + deltaTime;
+        if (entity.deathElapsed >= ACTION_DURATION_MS) {
+          entity.animation = 'idle';
+          entity.frame = 0;
+          entity.deathElapsed = 0;
+        }
+        continue;
+      }
+
+      // Monster patrol: walk back and forth within their range.
       const patrol = entity.patrol;
       if (!patrol) continue;
       entity.x += (patrol.dir * patrol.speed * deltaTime) / 1000;
@@ -203,7 +276,14 @@ export class GameWorldScene extends BaseScene {
         player.frame = (player.frame + 1) % FRAME_COUNT;
       }
       for (const entity of this.entities.values()) {
-        entity.frame = (entity.frame + 1) % FRAME_COUNT;
+        if (entity.isDead) {
+          // Death animation plays through once
+          if (entity.frame < FRAME_COUNT - 1) {
+            entity.frame++;
+          }
+        } else if (entity.animation !== 'attack' && entity.animation !== 'get_hurt') {
+          entity.frame = (entity.frame + 1) % FRAME_COUNT;
+        }
       }
     }
   }
@@ -316,6 +396,18 @@ export class GameWorldScene extends BaseScene {
     this.player.frame = 0;
     this.actionElapsed = 0;
     playClassSfx(this.classId, 'attack');
+
+    // Damage monsters in range and in the facing direction
+    for (const entity of this.entities.values()) {
+      if (entity.isDead) continue;
+      const dist = Math.abs(entity.x - this.player.x);
+      const inFront =
+        (this.player.facing === 'right' && entity.x > this.player.x) ||
+        (this.player.facing === 'left' && entity.x < this.player.x);
+      if (dist <= PLAYER_ATTACK_RANGE && inFront) {
+        this.damageMonster(entity, PLAYER_ATTACK_DAMAGE);
+      }
+    }
   }
 
   // Plays the get_hurt animation once; future damage handling can call this too.
@@ -325,6 +417,52 @@ export class GameWorldScene extends BaseScene {
     this.player.frame = 0;
     this.actionElapsed = 0;
     playClassSfx(this.classId, 'hurt');
+  }
+
+  private damagePlayer(amount: number): void {
+    if (!this.player || this.player.hp <= 0) return;
+    this.player.hp = Math.max(0, this.player.hp - amount);
+    if (this.player.hp > 0) {
+      this.startHurt();
+    }
+  }
+
+  private damageMonster(entity: GameEntity, amount: number): void {
+    if (entity.isDead) return;
+    entity.hp = Math.max(0, entity.hp - amount);
+    if (entity.hp <= 0) {
+      entity.isDead = true;
+      entity.animation = 'death';
+      entity.frame = 0;
+      entity.deathElapsed = 0;
+    } else {
+      entity.animation = 'get_hurt';
+      entity.frame = 0;
+      entity.deathElapsed = 0;
+    }
+  }
+
+  private respawnPlayer(): void {
+    if (!this.player) return;
+    this.player.hp = PLAYER_MAX_HP;
+    this.player.animation = 'idle';
+    this.player.frame = 0;
+    this.travelTo(INN_BACKGROUND, INN_LABEL, REGIONS[0]);
+    this.player.x = 640;
+    this.player.y = GROUND_Y;
+  }
+
+  private respawnMonster(entity: GameEntity): void {
+    const def = MONSTERS.find((m) => m.id === entity.id);
+    if (!def) return;
+    entity.hp = MONSTER_MAX_HP;
+    entity.isDead = false;
+    entity.animation = 'walk';
+    entity.frame = 0;
+    entity.x = def.x;
+    entity.deathElapsed = 0;
+    entity.attackCooldown = 0;
+    if (entity.patrol) entity.patrol.dir = 1;
   }
 
   render(ctx: CanvasRenderingContext2D) {
@@ -412,15 +550,26 @@ export class GameWorldScene extends BaseScene {
       font: 'bold 22px "Times New Roman", serif',
       color: '#c0a060',
     });
-    this.drawBar(ctx, infoX, y + 46, 260, 16, 'HP', '#4ade80');
-    this.drawBar(ctx, infoX, y + 74, 260, 16, 'MP', '#60a5fa');
+    const hp = this.player?.hp ?? PLAYER_MAX_HP;
+    const maxHp = this.player?.maxHp ?? PLAYER_MAX_HP;
+    this.drawBar(ctx, infoX, y + 46, 260, 16, `HP ${hp}/${maxHp}`, '#4ade80', hp / maxHp);
+    this.drawBar(ctx, infoX, y + 74, 260, 16, 'MP 50/50', '#60a5fa', 1);
   }
 
-  private drawBar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, label: string, color: string): void {
+  private drawBar(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    label: string,
+    color: string,
+    ratio: number
+  ): void {
     ctx.fillStyle = '#1a1a0a';
     ctx.fillRect(x, y, w, h);
     ctx.fillStyle = color;
-    ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+    ctx.fillRect(x + 2, y + 2, (w - 4) * Math.max(0, Math.min(1, ratio)), h - 4);
     ctx.strokeStyle = '#c0a060';
     ctx.lineWidth = 1;
     ctx.strokeRect(x, y, w, h);
