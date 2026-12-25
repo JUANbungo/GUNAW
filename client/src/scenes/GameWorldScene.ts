@@ -4,7 +4,7 @@
 
 import { BaseScene } from '../core/BaseScene';
 import type { Game } from '../core/Game';
-import type { ClassId, ZoneId } from '@gunaw/shared';
+import { CLASSES, type ClassId, type ZoneId } from '@gunaw/shared';
 import { MONSTERS, monsterAssetKey, type MonsterAnimation } from '../utils/monsters';
 import { playClassSfx, playGlobalSfx } from '../ui/sfx';
 
@@ -26,6 +26,7 @@ const FRAME_COUNT = 6;
 const FRAME_DURATION_MS = 100;
 const ACTION_DURATION_MS = 720;
 const GROUND_Y = 600;
+const HUD_HEIGHT = 120;
 
 type Overlay = 'none' | 'select' | 'inventory' | 'character';
 
@@ -38,6 +39,15 @@ const REGIONS = [
   { key: '3', label: 'Frozen Slopes / Volcanic Abyss / Sand Ruins', tileset: 'tileset_wastes' },
   { key: '4', label: 'Ruined Gothic Citadel / Ancient Crypt', tileset: 'tileset_gothic' },
 ];
+
+interface SelectButton {
+  id: 'inventory' | 'character' | 'depart' | 'inn';
+  label: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 export class GameWorldScene extends BaseScene {
   private game: Game;
@@ -74,6 +84,7 @@ export class GameWorldScene extends BaseScene {
       facing: 'left',
       animation: 'idle',
       frame: 0,
+      labelAbove: true,
       sprites: {
         idle: `class_${this.classId}`,
         walk: `class_${this.classId}_walk`,
@@ -239,7 +250,17 @@ export class GameWorldScene extends BaseScene {
     }
   }
 
-  handleClick(): void {
+  handleClick(x: number, y: number): void {
+    if (this.overlay === 'select') {
+      const btn = this.getSelectButtons().find(
+        (b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h
+      );
+      if (!btn) return;
+      if (btn.id === 'inventory' || btn.id === 'character') this.overlay = btn.id;
+      else if (btn.id === 'inn') this.travelTo(INN_BACKGROUND, INN_LABEL);
+      else this.overlay = 'none';
+      return;
+    }
     if (this.overlay !== 'none') return;
     this.startAttack();
   }
@@ -304,8 +325,10 @@ export class GameWorldScene extends BaseScene {
       this.renderCharacter(ctx, this.player);
     }
 
+    this.renderHud(ctx);
+
     // Controls hint
-    this.drawText('WASD move · Space attack · H hurt · M map · I inventory · C character', 20, this.height - 20, {
+    this.drawText('WASD move · Space attack · H hurt · M map · I inventory · C character', 20, this.height - HUD_HEIGHT - 8, {
       font: '14px monospace',
       color: '#555',
     });
@@ -321,13 +344,71 @@ export class GameWorldScene extends BaseScene {
       ctx.fillStyle = '#0a0a0f';
       ctx.fillRect(0, 0, this.width, this.height);
     }
-    const hint =
-      this.overlay === 'select'
-        ? '1-4: travel to zone · B: back to inn · I: inventory · C: character · M/Esc: close'
-        : this.overlay === 'inventory'
-          ? 'I/Esc: close'
-          : 'C/Esc: close';
+    if (this.overlay === 'select') {
+      this.renderSelectBar(ctx);
+      return;
+    }
+    const hint = this.overlay === 'inventory' ? 'I/Esc: close' : 'C/Esc: close';
     this.drawText(hint, 20, this.height - 20, { font: '14px monospace', color: '#fff' });
+  }
+
+  private renderHud(ctx: CanvasRenderingContext2D): void {
+    const y = this.height - HUD_HEIGHT;
+    this.drawPanel(10, y, this.width - 20, HUD_HEIGHT - 10);
+    const portrait = this.game.assetLoader.get(`portrait_${this.classId}`);
+    const size = 84;
+    if (portrait) ctx.drawImage(portrait, 24, y + 8, size, size);
+    const infoX = 24 + size + 16;
+    this.drawText(CLASSES[this.classId].name.toUpperCase(), infoX, y + 32, {
+      font: 'bold 22px "Times New Roman", serif',
+      color: '#c0a060',
+    });
+    this.drawBar(ctx, infoX, y + 46, 260, 16, 'HP', '#4ade80');
+    this.drawBar(ctx, infoX, y + 74, 260, 16, 'MP', '#60a5fa');
+  }
+
+  private drawBar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, label: string, color: string): void {
+    ctx.fillStyle = '#1a1a0a';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = color;
+    ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+    ctx.strokeStyle = '#c0a060';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x, y, w, h);
+    this.drawText(label, x + 8, y + h - 4, { font: 'bold 12px monospace', color: '#fff' });
+  }
+
+  private getSelectButtons(): SelectButton[] {
+    const w = 150;
+    const h = 40;
+    const gap = 12;
+    const defs = [
+      { id: 'inventory', label: 'INVENTORY (I)' },
+      { id: 'character', label: 'CHARACTER (C)' },
+      { id: 'depart', label: 'DEPART' },
+      { id: 'inn', label: 'BACK TO INN (B)' },
+    ] as const;
+    const totalW = defs.length * w + (defs.length - 1) * gap;
+    const startX = this.width - 24 - totalW;
+    return defs.map((d, i) => ({ ...d, x: startX + i * (w + gap), y: this.height - 62, w, h }));
+  }
+
+  private renderSelectBar(ctx: CanvasRenderingContext2D): void {
+    const y = this.height - HUD_HEIGHT;
+    this.drawPanel(10, y, this.width - 20, HUD_HEIGHT - 10);
+    const portrait = this.game.assetLoader.get(`portrait_${this.classId}`);
+    const size = 84;
+    if (portrait) ctx.drawImage(portrait, 24, y + 8, size, size);
+    const infoX = 24 + size + 16;
+    this.drawText(CLASSES[this.classId].name.toUpperCase(), infoX, y + 40, {
+      font: 'bold 22px "Times New Roman", serif',
+      color: '#c0a060',
+    });
+    this.drawText('SELECT LEVEL', infoX, y + 68, { font: '14px monospace', color: '#b8a888' });
+    for (const btn of this.getSelectButtons()) {
+      this.drawPanel(btn.x, btn.y, btn.w, btn.h);
+      this.drawText(btn.label, btn.x + 12, btn.y + 26, { font: 'bold 14px monospace', color: '#c0a060' });
+    }
   }
 
   private renderCharacter(ctx: CanvasRenderingContext2D, entity: GameEntity) {

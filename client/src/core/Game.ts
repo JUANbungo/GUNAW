@@ -7,6 +7,7 @@ import { ASSET_PATHS, CANVAS_HEIGHT, CANVAS_WIDTH } from '../utils/constants';
 import { MONSTERS, monsterAssetKey, monsterAssetPath, type MonsterAnimation } from '../utils/monsters';
 import { AssetLoader } from './AssetLoader';
 import { BaseScene } from './BaseScene';
+import { HERO_PORTRAITS } from '../ui/config';
 
 type SceneName = 'gameworld';
 
@@ -33,6 +34,7 @@ export class Game {
       { key: `class_${classId}_walk`, path: strips.walk },
       { key: `class_${classId}_attack`, path: strips.attack },
       { key: `class_${classId}_get_hurt`, path: strips.getHurt },
+      { key: `portrait_${classId}`, path: HERO_PORTRAITS[classId] },
     ];
     const monsterAnims: MonsterAnimation[] = ['idle', 'walk', 'attack', 'get_hurt', 'death'];
     for (const monster of MONSTERS) {

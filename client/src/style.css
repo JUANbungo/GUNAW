@@ -182,11 +182,8 @@ body {
 #class-nameplate { height: calc(var(--u) * 68); width: auto; }
 
 #class-portrait {
-  position: absolute;
-  top: calc(var(--u) * 24);
-  left: calc(var(--u) * 24);
-  width: calc(var(--u) * 190);
-  height: auto;
+  height: calc(var(--u) * 96);
+  width: auto;
   border: calc(var(--u) * 2) solid #c0a060;
 }
 
