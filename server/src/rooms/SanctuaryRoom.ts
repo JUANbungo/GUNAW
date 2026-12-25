@@ -2,7 +2,7 @@
 // STUB: basic room lifecycle, player join/leave, position sync.
 // No combat, no NPC AI yet.
 
-import { Room, Client } from 'colyseus';
+import { Room, Client } from '@colyseus/core';
 import type { Player, ZoneId } from '@gunaw/shared';
 
 export class SanctuaryRoom extends Room {
@@ -15,6 +15,9 @@ export class SanctuaryRoom extends Room {
 
     // 20 Hz game loop
     this.setSimulationInterval((deltaTime) => this.update(deltaTime), 1000 / 20);
+
+    this.onMessage('move', (client, message) => this.handleMove(client, message));
+    this.onMessage('chat', (client, message) => this.handleChat(client, message));
   }
 
   onJoin(client: Client, options: { name: string; classId: string }) {
@@ -47,7 +50,6 @@ export class SanctuaryRoom extends Room {
 
     // Notify all clients
     this.broadcast('player_joined', player);
-    return { playerId: client.sessionId };
   }
 
   onLeave(client: Client, consented: boolean) {
@@ -56,33 +58,28 @@ export class SanctuaryRoom extends Room {
     this.broadcast('player_left', { playerId: client.sessionId });
   }
 
-  onMessage(client: Client, type: string, message: unknown) {
+  private handleMove(client: Client, message: unknown) {
     const player = this.players.get(client.sessionId);
-    if (!player) return;
+    const { x, y, facing } = (message ?? {}) as { x?: unknown; y?: unknown; facing?: unknown };
+    if (!player || typeof x !== 'number' || typeof y !== 'number') return;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (facing !== 'left' && facing !== 'right') return;
 
-    switch (type) {
-      case 'move':
-        // STUB: validate and apply movement
-        const { x, y, facing } = message as { x: number; y: number; facing: 'left' | 'right' };
-        player.x = x;
-        player.y = y;
-        player.facing = facing;
-        this.broadcast('player_moved', { playerId: client.sessionId, x, y, facing }, {
-          except: client.sessionId,
-        });
-        break;
-
-      case 'chat':
-        this.broadcast('chat', {
-          playerId: client.sessionId,
-          name: player.name,
-          text: (message as { text: string }).text,
-        });
-        break;
-    }
+    // STUB: validate speed and bounds
+    player.x = x;
+    player.y = y;
+    player.facing = facing;
+    this.broadcast('player_moved', { playerId: client.sessionId, x, y, facing }, { except: client });
   }
 
-  private update(deltaTime: number) {
+  private handleChat(client: Client, message: unknown) {
+    const player = this.players.get(client.sessionId);
+    const text = (message as { text?: unknown } | null)?.text;
+    if (!player || typeof text !== 'string') return;
+    this.broadcast('chat', { playerId: client.sessionId, name: player.name, text: text.slice(0, 200) });
+  }
+
+  protected update(deltaTime: number) {
     // STUB: server tick — combat, NPC AI, boss spawns come later.
     // Broadcast player positions at 20 Hz.
     if (this.players.size > 0) {

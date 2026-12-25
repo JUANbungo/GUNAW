@@ -1,33 +1,32 @@
 // Boss Room — scheduled world boss encounters
 // STUB: boss spawn logic. Boss AI, phases, rewards come later.
 
-import { Client } from 'colyseus';
-import type { BossId } from '@gunaw/shared';
-import { ZoneRoom } from './ZoneRoom';
+import { Client } from '@colyseus/core';
+import type { BossId, ZoneId } from '@gunaw/shared';
+import { ZoneRoom } from './ZoneRoom.js';
 
 export class BossRoom extends ZoneRoom {
   private bossId: BossId = 'maranasura';
   private bossActive = false;
 
-  onCreate(options: { bossId: BossId }) {
+  onCreate(options: { bossId: BossId; zoneId?: ZoneId }) {
     super.onCreate({ zoneId: 'zone_abo' });
     this.bossId = options.bossId;
     this.bossActive = true;
     console.log(`BossRoom created: ${this.bossId}`);
     this.setMetadata({ boss: this.bossId, active: this.bossActive });
-
-    // STUB: announce boss arrival
-    this.broadcast('boss_spawned', { bossId: this.bossId });
   }
 
   onJoin(client: Client, options: { name: string; classId: string }) {
     if (!this.bossActive) {
-      return false; // Reject — boss not active
+      throw new Error('Boss not active'); // Reject the join
     }
-    return super.onJoin(client, options);
+    super.onJoin(client, options);
+    // STUB: announce the boss to each arrival (nobody is connected yet in onCreate)
+    client.send('boss_spawned', { bossId: this.bossId });
   }
 
-  private update(deltaTime: number) {
+  protected update(deltaTime: number) {
     super.update(deltaTime);
     // STUB: boss AI state machine, attack patterns, phase transitions come later.
   }

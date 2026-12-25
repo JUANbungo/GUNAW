@@ -76,7 +76,7 @@ npm run dev:server
 
 # Terminal 2 — Start the Vite client
 npm run dev:client
-# Client runs at http://localhost:5173
+# Client runs at http://localhost:5173/GUNAW/
 ```
 
 ### Build

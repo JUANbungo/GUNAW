@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@gunaw/shared": "*",
+    "@colyseus/core": "^0.15.0",
+    "@colyseus/ws-transport": "^0.15.0",
     "colyseus": "^0.15.0",
     "ws": "^8.16.0"
   },

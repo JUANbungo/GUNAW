@@ -11,10 +11,11 @@
   "scripts": {
     "dev:client": "npm run dev --workspace=client",
     "dev:server": "npm run dev --workspace=server",
-    "build": "npm run build --workspaces",
+    "build": "npm run build:shared && npm run build:client && npm run build:server",
     "build:client": "npm run build --workspace=client",
     "build:server": "npm run build --workspace=server",
-    "build:shared": "npm run build --workspace=shared"
+    "build:shared": "npm run build --workspace=shared",
+    "prepare": "npm run build:shared"
   },
   "engines": {
     "node": ">=18.0.0"

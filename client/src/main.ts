@@ -50,7 +50,14 @@ const tryPlayMusic = () => {
 stage.addEventListener('pointerdown', tryPlayMusic);
 
 const modals = new ModalManager(settings, {
-  onExitConfirm: () => window.close(),
+  onExitConfirm: () => {
+    window.close();
+    // Browsers only let scripts close tabs they opened; otherwise say what to do.
+    setTimeout(() => {
+      document.querySelector('#modal-exit .modal-text')!.textContent =
+        'Your browser does not let the game close this tab. Please close it yourself.';
+    }, 200);
+  },
   onMusicVolume: (volume) => music.setVolume(volume),
 });
 

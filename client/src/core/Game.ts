@@ -65,10 +65,14 @@ export class Game {
 
   private setupInput() {
     window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return; // leave browser shortcuts alone
       this.currentScene?.handleKeyDown?.(e.key);
     });
     window.addEventListener('keyup', (e) => {
       this.currentScene?.handleKeyUp?.(e.key);
+    });
+    window.addEventListener('blur', () => {
+      (this.currentScene as GameWorldScene | null)?.releaseKeys();
     });
     this.canvas.addEventListener('click', (e) => {
       const rect = this.canvas.getBoundingClientRect();
@@ -79,7 +83,8 @@ export class Game {
   }
 
   private loop = (time: number) => {
-    const deltaTime = time - this.lastTime;
+    // Clamped so the first frame or a background tab can't cause a huge jump.
+    const deltaTime = Math.min(100, Math.max(0, time - this.lastTime));
     this.lastTime = time;
 
     this.currentScene?.update?.(deltaTime);

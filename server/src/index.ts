@@ -1,13 +1,13 @@
 // GUNAW game server entry point
 // Node.js + Colyseus — 20 Hz server-authoritative
 
-import { Server } from 'colyseus';
+import { Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { createServer } from 'node:http';
-import { SanctuaryRoom } from './rooms/SanctuaryRoom';
-import { ZoneRoom } from './rooms/ZoneRoom';
-import { BossRoom } from './rooms/BossRoom';
-import { SERVER_CONFIG } from './config';
+import { SanctuaryRoom } from './rooms/SanctuaryRoom.js';
+import { ZoneRoom } from './rooms/ZoneRoom.js';
+import { BossRoom } from './rooms/BossRoom.js';
+import { SERVER_CONFIG } from './config.js';
 
 async function main() {
   const httpServer = createServer();

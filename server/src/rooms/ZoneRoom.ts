@@ -1,12 +1,12 @@
 // Zone Room — instanced PvE zones (balang, kabut, rakta, suriyakan, abo)
 // STUB: extends sanctuary logic. Mobs, combat, loot come later.
 
-import { Client } from 'colyseus';
+import { Client } from '@colyseus/core';
 import type { ZoneId } from '@gunaw/shared';
-import { SanctuaryRoom } from './SanctuaryRoom';
+import { SanctuaryRoom } from './SanctuaryRoom.js';
 
 export class ZoneRoom extends SanctuaryRoom {
-  onCreate(options: { zoneId: ZoneId }) {
+  onCreate(options: { zoneId?: ZoneId }) {
     super.onCreate(options);
     console.log(`ZoneRoom created for zone: ${options.zoneId}`);
     this.setMetadata({ zone: options.zoneId, isInstance: true });
@@ -17,7 +17,7 @@ export class ZoneRoom extends SanctuaryRoom {
     return super.onJoin(client, { ...options });
   }
 
-  private update(deltaTime: number) {
+  protected update(deltaTime: number) {
     super.update(deltaTime);
     // STUB: mob spawning, combat resolution, boss mechanics come later.
   }

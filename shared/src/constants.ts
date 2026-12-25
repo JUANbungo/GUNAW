@@ -1,6 +1,6 @@
 // Shared constants for GUNAW
 
-import type { ZoneId, ClassId } from './types';
+import type { ZoneId, ClassId } from './types.js';
 
 export const GAME_CONFIG = {
   TICK_RATE: 20, // 20 Hz server authority

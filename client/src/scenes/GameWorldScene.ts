@@ -24,8 +24,16 @@ interface GameEntity {
 
 const FRAME_COUNT = 6;
 const FRAME_DURATION_MS = 100;
-const ACTION_DURATION_MS = 720;
+const ACTION_DURATION_MS = FRAME_COUNT * FRAME_DURATION_MS;
 const GROUND_Y = 600;
+const MIN_WALK_Y = 540; // top of the walkable floor band
+const PLAYER_SPEED = 220; // px per second
+const MOVE_KEYS: Record<string, [number, number]> = {
+  arrowleft: [-1, 0], a: [-1, 0],
+  arrowright: [1, 0], d: [1, 0],
+  arrowup: [0, -1], w: [0, -1],
+  arrowdown: [0, 1], s: [0, 1],
+};
 const HUD_HEIGHT = 120;
 
 type Overlay = 'none' | 'select' | 'inventory' | 'character';
@@ -33,11 +41,18 @@ type Overlay = 'none' | 'select' | 'inventory' | 'character';
 const OVERLAY_KEYS: Record<string, Exclude<Overlay, 'none'>> = { m: 'select', i: 'inventory', c: 'character' };
 const INN_BACKGROUND = 'ui_inn';
 const INN_LABEL = 'Sanctuary of the Last Lantern';
+// Numbers and click areas (1280x720 canvas) match the artwork on the Select Level map.
 const REGIONS = [
-  { key: '1', label: 'Whispering Woods', tileset: 'tileset_base' },
-  { key: '2', label: 'Poison Marsh / Corrupted Wasteland', tileset: 'tileset_wilds' },
-  { key: '3', label: 'Frozen Slopes / Volcanic Abyss / Sand Ruins', tileset: 'tileset_wastes' },
-  { key: '4', label: 'Ruined Gothic Citadel / Ancient Crypt', tileset: 'tileset_gothic' },
+  { key: '1', label: INN_LABEL, tileset: INN_BACKGROUND, x: 150, y: 95, w: 90, h: 100 },
+  { key: '2', label: 'Whispering Woods', tileset: 'tileset_base', x: 150, y: 145 + 50, w: 90, h: 72 },
+  { key: '3', label: 'Poison Marsh / Swamp', tileset: 'tileset_wilds', x: 160, y: 270, w: 90, h: 78 },
+  { key: '4', label: 'Corrupted Wasteland', tileset: 'tileset_wilds', x: 240, y: 200, w: 80, h: 72 },
+  { key: '5', label: 'Cavern Depths', tileset: 'tileset_wilds', x: 275, y: 272, w: 90, h: 75 },
+  { key: '6', label: 'Frozen Slopes', tileset: 'tileset_wastes', x: 315, y: 85, w: 90, h: 65 },
+  { key: '7', label: 'Volcanic Abyss', tileset: 'tileset_wastes', x: 400, y: 85, w: 90, h: 70 },
+  { key: '8', label: 'Sand Ruins / Oasis', tileset: 'tileset_wastes', x: 325, y: 180, w: 85, h: 80 },
+  { key: '9', label: 'Ruined Gothic Citadel', tileset: 'tileset_gothic', x: 415, y: 165, w: 85, h: 75 },
+  { key: '0', label: 'Ancient Crypt / Underworld', tileset: 'tileset_gothic', x: 400, y: 260, w: 100, h: 90 },
 ];
 
 interface SelectButton {
@@ -58,6 +73,7 @@ export class GameWorldScene extends BaseScene {
   private connected = false;
   private lastFrameTime = 0;
   private actionElapsed = 0;
+  private heldKeys = new Set<string>();
   private overlay: Overlay = 'none';
   private backgroundKey = INN_BACKGROUND;
   private zoneLabel = INN_LABEL;
@@ -73,6 +89,7 @@ export class GameWorldScene extends BaseScene {
     this.connected = false;
     this.entities.clear();
     this.actionElapsed = 0;
+    this.heldKeys.clear();
     this.overlay = 'none';
     this.backgroundKey = INN_BACKGROUND;
     this.zoneLabel = INN_LABEL;
@@ -141,8 +158,13 @@ export class GameWorldScene extends BaseScene {
         player.animation = 'idle';
         player.frame = 0;
         this.actionElapsed = 0;
+      } else {
+        // One-shot actions step through their own frames, starting at 0.
+        player.frame = Math.floor(this.actionElapsed / FRAME_DURATION_MS);
       }
     }
+
+    this.updateMovement(player, deltaTime);
 
     // Monster patrol: walk back and forth within their range.
     for (const entity of this.entities.values()) {
@@ -164,7 +186,9 @@ export class GameWorldScene extends BaseScene {
     this.lastFrameTime += deltaTime;
     if (this.lastFrameTime >= FRAME_DURATION_MS) {
       this.lastFrameTime = 0;
-      player.frame = (player.frame + 1) % FRAME_COUNT;
+      if (player.animation !== 'attack' && player.animation !== 'get_hurt') {
+        player.frame = (player.frame + 1) % FRAME_COUNT;
+      }
       for (const entity of this.entities.values()) {
         entity.frame = (entity.frame + 1) % FRAME_COUNT;
       }
@@ -172,9 +196,14 @@ export class GameWorldScene extends BaseScene {
   }
 
   handleKeyDown(key: string) {
-    // TODO: Movement input → send to server
+    // TODO: send movement to server
     if (!this.player) return;
     const lower = key.toLowerCase();
+    // Track held movement keys even under an overlay; update() applies them.
+    if (lower in MOVE_KEYS) {
+      this.heldKeys.add(lower);
+      return;
+    }
     if (lower === 'escape') {
       this.overlay = 'none';
       return;
@@ -185,7 +214,7 @@ export class GameWorldScene extends BaseScene {
       return;
     }
     if (this.overlay === 'select') {
-      if (lower === 'b' || key === '0') {
+      if (lower === 'b') {
         this.travelTo(INN_BACKGROUND, INN_LABEL);
         return;
       }
@@ -194,67 +223,62 @@ export class GameWorldScene extends BaseScene {
       return;
     }
     if (this.overlay !== 'none') return;
-    if (key === ' ') {
-      this.startAttack();
-      return;
-    }
-    if (key === 'h' || key === 'H') {
-      this.startHurt();
-      return;
-    }
-    const speed = 4;
-    switch (key) {
-      case 'ArrowLeft':
-      case 'a':
-        this.player.x -= speed;
-        this.player.facing = 'left';
-        break;
-      case 'ArrowRight':
-      case 'd':
-        this.player.x += speed;
-        this.player.facing = 'right';
-        break;
-      case 'ArrowUp':
-      case 'w':
-        this.player.y -= speed;
-        break;
-      case 'ArrowDown':
-      case 's':
-        this.player.y += speed;
-        break;
-      default:
-        return;
-    }
-    if (this.player.animation !== 'attack' && this.player.animation !== 'get_hurt') {
-      if (this.player.animation === 'idle') playGlobalSfx('walk');
-      this.player.animation = 'walk';
-    }
-    // Keep the whole sprite on screen; feet cannot go below the ground line.
-    this.player.y = Math.max(144, Math.min(GROUND_Y, this.player.y));
+    if (key === ' ') this.startAttack();
+    else if (lower === 'h') this.startHurt();
   }
 
   handleKeyUp(key: string) {
-    if (!this.player || this.player.animation === 'attack' || this.player.animation === 'get_hurt') return;
-    switch (key) {
-      case 'ArrowLeft':
-      case 'a':
-      case 'ArrowRight':
-      case 'd':
-      case 'ArrowUp':
-      case 'w':
-      case 'ArrowDown':
-      case 's':
-        this.player.animation = 'idle';
-        this.player.frame = 0;
-        break;
+    this.heldKeys.delete(key.toLowerCase());
+  }
+
+  /** Called when the window loses focus, so no key stays stuck down. */
+  releaseKeys(): void {
+    this.heldKeys.clear();
+  }
+
+  private updateMovement(player: GameEntity, deltaTime: number): void {
+    let dx = 0;
+    let dy = 0;
+    if (this.overlay === 'none') {
+      for (const key of this.heldKeys) {
+        dx += MOVE_KEYS[key][0];
+        dy += MOVE_KEYS[key][1];
+      }
+    }
+    dx = Math.sign(dx);
+    dy = Math.sign(dy);
+    const busy = player.animation === 'attack' || player.animation === 'get_hurt';
+
+    if (dx === 0 && dy === 0) {
+      if (player.animation === 'walk') {
+        player.animation = 'idle';
+        player.frame = 0;
+      }
+      return;
+    }
+
+    const step = (PLAYER_SPEED * deltaTime) / 1000 / Math.hypot(dx, dy);
+    // Keep the whole sprite on screen and the feet on the floor.
+    player.x = Math.max(80, Math.min(this.width - 80, player.x + dx * step));
+    player.y = Math.max(MIN_WALK_Y, Math.min(GROUND_Y, player.y + dy * step));
+    if (dx !== 0) player.facing = dx < 0 ? 'left' : 'right';
+
+    if (!busy && player.animation !== 'walk') {
+      player.animation = 'walk';
+      playGlobalSfx('walk');
     }
   }
 
   handleClick(x: number, y: number): void {
+    const inside = (b: { x: number; y: number; w: number; h: number }) =>
+      x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
     if (this.overlay === 'select') {
-      const btn = this.getSelectButtons().find(
-        (b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h
-      );
+      const region = REGIONS.find(inside);
+      if (region) {
+        this.travelTo(region.tileset, region.label);
+        return;
+      }
+      const btn = this.getSelectButtons().find(inside);
       if (!btn) return;
       if (btn.id === 'inventory' || btn.id === 'character') this.overlay = btn.id;
       else if (btn.id === 'inn') this.travelTo(INN_BACKGROUND, INN_LABEL);
@@ -316,8 +340,13 @@ export class GameWorldScene extends BaseScene {
     );
 
     // Render other entities
+    const labelled: { x: number; raise: number }[] = [];
     for (const entity of this.entities.values()) {
-      this.renderCharacter(ctx, entity);
+      const taken = labelled.filter((l) => Math.abs(l.x - entity.x) < 140).map((l) => l.raise);
+      let raise = 0;
+      while (taken.includes(raise)) raise += 16;
+      labelled.push({ x: entity.x, raise });
+      this.renderCharacter(ctx, entity, raise);
     }
 
     // Render local player
@@ -411,7 +440,7 @@ export class GameWorldScene extends BaseScene {
     }
   }
 
-  private renderCharacter(ctx: CanvasRenderingContext2D, entity: GameEntity) {
+  private renderCharacter(ctx: CanvasRenderingContext2D, entity: GameEntity, labelRaise = 0) {
     const stripKey = entity.sprites[entity.animation as MonsterAnimation] ?? entity.sprites.idle;
     const img = this.game.assetLoader.get(stripKey) ?? this.game.assetLoader.get(entity.sprites.idle);
     // Strips are horizontal 6-frame sheets (960x144 => 160x144 frames).
@@ -444,7 +473,7 @@ export class GameWorldScene extends BaseScene {
 
     // Name label
     const label = entity.label ?? (entity.id === 'local' ? 'You' : entity.id);
-    const labelY = entity.labelAbove ? entity.y - destH - 10 : entity.y + 20;
+    const labelY = entity.labelAbove ? entity.y - destH - 10 - labelRaise : entity.y + 20;
     this.drawText(label, entity.x, labelY, {
       font: '12px monospace',
       color: '#fff',

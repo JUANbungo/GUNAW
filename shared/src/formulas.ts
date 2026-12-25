@@ -1,8 +1,8 @@
 // Shared formulas for GUNAW
 // STUBBED — full combat math to be implemented later
 
-import type { PlayerStats, ClassId } from './types';
-import { GAME_CONFIG } from './constants';
+import type { PlayerStats, ClassId } from './types.js';
+import { GAME_CONFIG } from './constants.js';
 
 /** Experience needed to go from level `level` to `level + 1`. STUB. */
 export function expToNextLevel(level: number): number {
